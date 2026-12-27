@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chapas Ciclistas 2D — Vertical & Multijugador</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b101b;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .font-display {
+      font-family: 'Barlow Condensed', 'Inter', sans-serif;
+    }
+    /* Animación del dado */
+    @keyframes diceShake {
+      0% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-16deg) scale(1.12); }
+      40% { transform: rotate(15deg) scale(1.16); }
+      60% { transform: rotate(-12deg) scale(1.1); }
+      80% { transform: rotate(9deg) scale(1.05); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .dice-rolling {
+      animation: diceShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    /* Scrollbar sutil en paneles */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- Barra superior compacta -->
+  <header class="h-14 shrink-0 bg-slate-900/95 border-b border-slate-800 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btnOpenMenu" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition" title="Menú de etapas y modos">
+        <span>🏁</span>
+        <span id="headerModeName" class="font-display text-sm uppercase tracking-wider text-amber-400">Sprint</span>
+      </button>
+      <span id="headerModeBadge" class="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+        20 casillas · 6 carriles
+      </span>
+      <button id="btnRoomBadge" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-medium flex items-center gap-1.5 shrink-0 transition" title="Configurar sala o copiar código">
+        <span id="roomDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="roomLabel" class="truncate max-w-[110px] sm:max-w-[160px]">Local</span>
+      </button>
+    </div>
+
+    <!-- Navegación vertical rápida -->
+    <nav class="hidden md:flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+      <button data-jump="start" class="jump-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-slate-800 text-slate-300 transition">Salida</button>
+      <button data-jump="peloton" class="jump-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-slate-800 text-slate-300 transition">Pelotón</button>
+      <button data-jump="leader" class="jump-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-slate-800 text-amber-300 transition">Líder</button>
+      <button data-jump="finish" class="jump-btn px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-slate-800 text-emerald-300 transition">Meta</button>
+    </nav>
+
+    <!-- Controles de paneles y zoom -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnZoomOut" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold transition" title="Alejar">−</button>
+      <span id="zoomLabel" class="text-[11px] font-mono text-slate-400 w-10 text-center hidden sm:inline">100%</span>
+      <button id="btnZoomIn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold transition" title="Acercar">+</button>
+
+      <button id="btnSnap" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-semibold transition" title="Ajustar chapas a cuadrícula">
+        Snap
+      </button>
+      <button id="btnDrawerTextures" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition">
+        🎨 <span class="hidden lg:inline">Texturas</span>
+      </button>
+      <button id="btnDrawerRiders" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold transition">
+        🚴 <span class="hidden lg:inline">Ciclistas</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Cuerpo principal: minimapa izquierdo + carretera vertical + dado flotante -->
+  <main class="relative flex-1 flex overflow-hidden">
+    <!-- Minimapa vertical lateral izquierdo -->
+    <aside class="w-12 sm:w-16 shrink-0 bg-slate-900/90 border-r border-slate-800 flex flex-col items-center py-1.5 z-20">
+      <span class="text-[9px] uppercase tracking-wider text-emerald-400 font-bold mb-1">Meta</span>
+      <div class="relative flex-1 w-full px-1.5">
+        <canvas id="minimapCanvas" class="w-full h-full rounded-md border border-slate-700/80 cursor-pointer"></canvas>
+      </div>
+      <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold mt-1">Sal</span>
+    </aside>
+
+    <!-- Contenedor del canvas de carretera -->
+    <div id="roadContainer" class="relative flex-1 h-full overflow-hidden bg-slate-950">
+      <canvas id="roadCanvas" class="w-full h-full"></canvas>
+
+      <!-- Tooltip flotante al pasar por una chapa -->
+      <div id="riderTooltip" class="pointer-events-none hidden fixed z-40 px-2.5 py-1.5 rounded-lg bg-slate-900/95 border border-slate-700 shadow-xl text-xs">
+        <div id="tooltipTitle" class="font-bold text-white"></div>
+        <div id="tooltipMeta" class="text-[11px] text-slate-300"></div>
+      </div>
+
+      <!-- Botones rápidos de navegación en móvil -->
+      <div class="md:hidden fixed top-16 right-2.5 z-20 flex flex-col gap-1">
+        <button data-jump="finish" class="jump-btn px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-emerald-300">Meta</button>
+        <button data-jump="leader" class="jump-btn px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-amber-300">Líder</button>
+        <button data-jump="peloton" class="jump-btn px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-slate-200">Pelotón</button>
+        <button data-jump="start" class="jump-btn px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-[10px] font-bold text-slate-400">Salida</button>
+      </div>
+
+      <!-- Panel de Dado animado (1-6) + historial + sonido -->
+      <section class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-52 sm:w-60 rounded-2xl bg-slate-900/95 backdrop-blur border border-slate-700/90 shadow-2xl p-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2.5">
+            <div id="diceBox" class="w-12 h-12 rounded-xl bg-white text-slate-900 shadow-inner border-2 border-slate-300 grid grid-cols-3 grid-rows-3 p-1.5 gap-0.5 shrink-0"></div>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Dado manual</div>
+              <div id="diceValueText" class="font-display text-2xl font-extrabold text-amber-400 leading-none">6</div>
+            </div>
+          </div>
+          <button id="btnMute" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center justify-center" title="Activar/Silenciar sonido">
+            🔊
+          </button>
+        </div>
+
+        <button id="btnRollDice" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm tracking-wide shadow-lg shadow-orange-500/20 transition">
+          🎲 Tirar dado (1–6)
+        </button>
+
+        <div class="mt-2.5 flex items-center justify-between gap-1.5">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold shrink-0">Historial</span>
+          <div id="diceHistory" class="flex items-center gap-1 overflow-x-auto thin-scroll py-0.5"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Drawer lateral: Texturas & Guardado -->
+    <aside id="drawerTextures" class="hidden fixed sm:static inset-y-14 sm:inset-y-auto right-0 w-80 max-w-[92vw] h-full bg-slate-900 border-l border-slate-800 z-40 flex flex-col">
+      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="font-display text-xl font-bold uppercase tracking-wide text-amber-400">Texturas y Guardado</h2>
+        <button data-close-drawer="drawerTextures" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+      <div class="p-3.5 space-y-4 overflow-y-auto thin-scroll flex-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Textura de carretera</label>
+          <div class="grid grid-cols-2 gap-2" id="roadTexButtons">
+            <button data-road-tex="asphalt_clean" class="road-tex-btn px-3 py-2 rounded-xl border text-xs font-semibold text-left transition">Asfalto limpio</button>
+            <button data-road-tex="asphalt_worn" class="road-tex-btn px-3 py-2 rounded-xl border text-xs font-semibold text-left transition">Asfalto desgastado</button>
+            <button data-road-tex="pave" class="road-tex-btn px-3 py-2 rounded-xl border text-xs font-semibold text-left transition">Pavé / adoquines</button>
+            <button data-road-tex="dirt" class="road-tex-btn px-3 py-2 rounded-xl border text-xs font-semibold text-left transition">Tierra</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Textura de arcenes</label>
+          <div class="grid grid-cols-3 gap-2" id="vergeTexButtons">
+            <button data-verge-tex="grass" class="verge-tex-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-center transition">Hierba</button>
+            <button data-verge-tex="rock" class="verge-tex-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-center transition">Roca</button>
+            <button data-verge-tex="crowd" class="verge-tex-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-center transition">Público</button>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <div class="text-xs font-semibold text-slate-300">Partida y archivo (.json)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnExportJson" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+              💾 Exportar JSON
+            </button>
+            <label class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-semibold text-center cursor-pointer transition">
+              📂 Importar JSON
+              <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+          <button id="btnResetPositions" class="w-full px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition">
+            ↩️ Devolver chapas a Salida (mantiene fotos)
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Drawer lateral: 30 Ciclistas -->
+    <aside id="drawerRiders" class="hidden fixed sm:static inset-y-14 sm:inset-y-auto right-0 w-80 max-w-[92vw] h-full bg-slate-900 border-l border-slate-800 z-40 flex flex-col">
+      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="font-display text-xl font-bold uppercase tracking-wide text-sky-400">30 Ciclistas</h2>
+          <p class="text-[11px] text-slate-400">Doble clic en chapa para editar</p>
+        </div>
+        <button data-close-drawer="drawerRiders" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+      <div id="ridersList" class="p-2.5 space-y-1.5 overflow-y-auto thin-scroll flex-1"></div>
+    </aside>
+  </main>
+
+  <!-- Modal Menú Inicial / Modos de Carrera -->
+  <div id="menuModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-800 flex items-start justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold mb-2">
+            Vista cenital vertical · Salida abajo · Meta arriba
+          </div>
+          <h1 class="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-white">
+            Chapas Ciclistas 2D
+          </h1>
+          <p class="text-sm text-slate-400 mt-1">
+            Elige el tipo de etapa, sube fotos a tus 30 chapas, tira el dado y muévelas tú mismo.
+          </p>
+        </div>
+        <button id="btnCloseMenu" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm shrink-0">✕</button>
+      </div>
+
+      <div class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <button data-select-mode="sprint" class="mode-card group p-4 rounded-2xl bg-slate-950/80 hover:bg-emerald-950/40 border border-slate-800 hover:border-emerald-500/60 text-left transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-2xl">⚡</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">20 casillas</span>
+          </div>
+          <div class="font-display text-2xl font-bold uppercase text-white group-hover:text-emerald-300">Sprint</div>
+          <div class="text-xs text-slate-400 mt-1">6 carriles · Salida rápida y finales explosivos.</div>
+        </button>
+
+        <button data-select-mode="montana" class="mode-card group p-4 rounded-2xl bg-slate-950/80 hover:bg-rose-950/40 border border-slate-800 hover:border-rose-500/60 text-left transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-2xl">⛰️</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300">400 casillas</span>
+          </div>
+          <div class="font-display text-2xl font-bold uppercase text-white group-hover:text-rose-300">Montaña</div>
+          <div class="text-xs text-slate-400 mt-1">4 carriles (máx. 4 chapas) · Puerto largo y estrecho.</div>
+        </button>
+
+        <button data-select-mode="clasica" class="mode-card group p-4 rounded-2xl bg-slate-950/80 hover:bg-amber-950/40 border border-slate-800 hover:border-amber-500/60 text-left transition">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-2xl">🏆</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">400 casillas</span>
+          </div>
+          <div class="font-display text-2xl font-bold uppercase text-white group-hover:text-amber-300">Clásica</div>
+          <div class="text-xs text-slate-400 mt-1">6 carriles · Gran fondo con pavé y pelotón amplio.</div>
+        </button>
+      </div>
+
+      <div class="px-5 sm:px-6 pb-5 sm:pb-6 flex flex-wrap items-center justify-between gap-3">
+        <button id="btnOpenRoomFromMenu" class="px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-sm font-semibold transition">
+          🌐 Multijugador / Modo Local
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnMenuExport" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">
+            💾 Guardar .json
+          </button>
+          <label class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold cursor-pointer">
+            📂 Cargar .json
+            <input id="inputMenuImportJson" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Multijugador / Modo Local -->
+  <div id="roomModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-display text-2xl font-bold uppercase text-sky-400">Conexión de Sala</h2>
+        <button id="btnCloseRoomModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+        <button id="tabModeLocal" class="py-2 rounded-lg text-xs font-bold bg-slate-800 text-white transition">Modo Local (Offline)</button>
+        <button id="tabModeOnline" class="py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">Multijugador Online</button>
+      </div>
+
+      <div id="onlineRoomFields" class="hidden space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Código de sala</label>
+          <div class="flex gap-2">
+            <input id="roomCodeInput" type="text" value="VUELTA2026" maxlength="24" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono uppercase text-white focus:outline-none focus:border-sky-400" />
+            <button id="btnCopyRoomCode" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">Copiar</button>
+          </div>
+        </div>
+        <p id="firebaseStatusNote" class="text-[11px] text-slate-400 leading-relaxed">
+          Si Firebase no está configurado en este entorno, se activará automáticamente el fallback local sin romper el juego.
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnApplyRoom" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition">
+          Aplicar conexión
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar Ciclista (Doble clic o desde panel) -->
+  <div id="riderModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-2xl font-bold uppercase text-amber-400">Editar Chapa</h3>
+        <button id="btnCloseRiderModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <img id="editRiderPreview" src="" alt="Foto ciclista" class="w-16 h-16 rounded-full object-cover border-2 border-amber-400 bg-slate-800" />
+        <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold cursor-pointer">
+          📷 Subir foto (128×128)
+          <input id="editRiderPhotoInput" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Dorsal</label>
+          <input id="editRiderNumber" type="number" min="1" max="999" class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-[11px] text-slate-400 mb-1">Nombre</label>
+          <input id="editRiderName" type="text" maxlength="32" class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Color de maillot</label>
+        <input id="editRiderColor" type="color" class="w-full h-10 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btnSaveRiderModal" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">
+          Guardar chapa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast discreto -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-900/95 border border-amber-400/50 text-amber-200 text-xs font-semibold shadow-xl"></div>
+
+  <!-- Firebase SDK (con fallback seguro a Modo Local si no hay config) -->
+  <script type="module">
+    let firestoreApi = null;
+    try {
+      const appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+      const authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+      const fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+      const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+      if (rawConfig) {
+        const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+        if (config && config.apiKey && config.projectId) {
+          const app = appMod.initializeApp(config);
+          const auth = authMod.getAuth(app);
+          const db = fsMod.getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await authMod.signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await authMod.signInAnonymously(auth);
+          }
+          const appId = typeof __app_id !== 'undefined' ? __app_id : 'chapas-ciclistas-2d';
+          firestoreApi = {
+            db,
+            appId,
+            doc: fsMod.doc,
+            setDoc: fsMod.setDoc,
+            onSnapshot: fsMod.onSnapshot
+          };
+        }
+      }
+    } catch (e) {
+      firestoreApi = null;
+    }
+
+    // ==================== CONSTANTES Y PRESETS ====================
+    const STORAGE_KEY = 'chapas_ciclistas_2d_vertical_v1';
+    const NUM_RIDERS = 30;
+    const BASE_CELL_PX = 76;
+
+    const MODES = {
+      sprint: {
+        id: 'sprint',
+        name: 'Sprint',
+        squares: 20,
+        numLanes: 6,
+        roadTex: 'asphalt_clean',
+        vergeTex: 'crowd',
+        badge: '20 casillas · 6 carriles',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+      },
+      montana: {
+        id: 'montana',
+        name: 'Montaña',
+        squares: 400,
+        numLanes: 4, // Máximo 4 chapas de ancho
+        roadTex: 'asphalt_worn',
+        vergeTex: 'rock',
+        badge: '400 casillas · 4 carriles',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      },
+      clasica: {
+        id: 'clasica',
+        name: 'Clásica',
+        squares: 400,
+        numLanes: 6,
+        roadTex: 'pave',
+        vergeTex: 'grass',
+        badge: '400 casillas · 6 carriles',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+      }
+    };
+
+    const PALETTE = [
+      '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6',
+      '#8b5cf6', '#ec4899', '#f43f5e', '#14b8a6', '#84cc16', '#a855f7'
+    ];
+
+    const DEFAULT_NAMES = [
+      'Induráin', 'Contador', 'Pogacar', 'Vingegaard', 'Evenepoel', 'Roglic',
+      'Merckx', 'Hinault', 'Pantani', 'Armstrong', 'Froome', 'Nibali',
+      'Valverde', 'Rodríguez', 'Ayuso', 'Mas', 'Van Aert', 'Van der Poel',
+      'Ganna', 'Sagan', 'Bettini', 'Freire', 'Delgado', 'Perico',
+      'Bahamontes', 'Ocaña', 'Landa', 'Carapaz', 'Bernal', 'Alaphilippe'
+    ];
+
+    function createDefaultRiders(numLanes = 6) {
+      const list = [];
+      for (let i = 0; i < NUM_RIDERS; i++) {
+        list.push({
+          id: i + 1,
+          number: i + 1,
+          name: DEFAULT_NAMES[i] || `Ciclista ${i + 1}`,
+          color: PALETTE[i % PALETTE.length],
+          photo: null,
+          square: Math.floor(i / numLanes) + 0.5,
+          lane: (i % numLanes) + 0.5
+        });
+      }
+      return list;
+    }
+
+    function makePlaceholderAvatar(number, color) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = color || '#334155';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(15,23,42,0.28)';
+      g.beginPath();
+      g.arc(64, 118, 44, Math.PI, 0);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = '800 44px "Barlow Condensed", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(number), 64, 62);
+      return c.toDataURL('image/jpeg', 0.8);
+    }
+
+    // ==================== ESTADO ====================
+    let state = {
+      mode: 'sprint',
+      squares: 20,
+      numLanes: 6,
+      roadTex: 'asphalt_clean',
+      vergeTex: 'crowd',
+      zoom: 1,
+      snap: true,
+      muted: false,
+      diceValue: 6,
+      diceHistory: [],
+      riders: createDefaultRiders(6),
+      connectionMode: 'local', // 'local' | 'online'
+      roomCode: 'VUELTA2026'
+    };
+
+    let scrollSquare = 0; // 0 = Salida (abajo), squares = Meta (arriba)
+    let photoCache = new Map(); // id -> HTMLImageElement
+    let dragRiderId = null;
+    let dragOffset = { sq: 0, ln: 0 };
+    let isPanning = false;
+    let panStartY = 0;
+    let panStartScrollSq = 0;
+    let editingRiderId = null;
+    let unsubscribeRoom = null;
+    let isApplyingRemote = false;
+    let syncTimer = null;
+
+    // ==================== AUDIO WEB API ====================
+    let audioCtx = null;
+    function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08) {
+      if (state.muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = gainVal;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    // ==================== UI & TOAST ====================
+    const roadCanvas = document.getElementById('roadCanvas');
+    const roadCtx = roadCanvas.getContext('2d');
+    const roadContainer = document.getElementById('roadContainer');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    }
+
+    // ==================== IMÁGENES & COMPRESIÓN ====================
+    function ensureRiderImage(rider) {
+      if (!rider.photo) {
+        photoCache.delete(rider.id);
+        return null;
+      }
+      const cached = photoCache.get(rider.id);
+      if (cached && cached.datasetSrc === rider.photo) return cached;
+      const img = new Image();
+      img.datasetSrc = rider.photo;
+      img.onload = () => drawAll();
+      img.src = rider.photo;
+      photoCache.set(rider.id, img);
+      return img;
+    }
+
+    function compressPhotoTo128(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 128;
+            const g = c.getContext('2d');
+            const side = Math.min(img.width, img.height);
+            const sx = (img.width - side) / 2;
+            const sy = (img.height - side) / 2;
+            g.drawImage(img, sx, sy, side, side, 0, 0, 128, 128);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ==================== GUARDADO LOCAL & FIRESTORE ====================
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: state.mode,
+          squares: state.squares,
+          numLanes: state.numLanes,
+          roadTex: state.roadTex,
+          vergeTex: state.vergeTex,
+          zoom: state.zoom,
+          snap: state.snap,
+          muted: state.muted,
+          diceValue: state.diceValue,
+          diceHistory: state.diceHistory,
+          riders: state.riders,
+          connectionMode: state.connectionMode,
+          roomCode: state.roomCode
+        }));
+      } catch (_) {}
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        Object.assign(state, parsed);
+        if (!Array.isArray(state.riders) || state.riders.length !== NUM_RIDERS) {
+          state.riders = createDefaultRiders(state.numLanes || 6);
+        }
+      } catch (_) {}
+    }
+
+    function scheduleSync() {
+      saveLocal();
+      if (isApplyingRemote) return;
+      if (state.connectionMode !== 'online' || !firestoreApi) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async () => {
+        try {
+          const ref = firestoreApi.doc(
+            firestoreApi.db,
+            'artifacts',
+            firestoreApi.appId,
+            'public',
+            'data',
+            'chapas_rooms',
+            state.roomCode
+          );
+          await firestoreApi.setDoc(ref, {
+            mode: state.mode,
+            squares: state.squares,
+            numLanes: state.numLanes,
+            roadTex: state.roadTex,
+            vergeTex: state.vergeTex,
+            diceValue: state.diceValue,
+            diceHistory: state.diceHistory,
+            riders: state.riders,
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (_) {}
+      }, 140);
+    }
+
+    function connectRoom(mode, code) {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      state.connectionMode = mode;
+      state.roomCode = (code || 'VUELTA2026').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'VUELTA2026';
+      updateRoomBadge();
+      saveLocal();
+
+      if (mode === 'online') {
+        if (!firestoreApi) {
+          showToast('Sin Firebase activo: funcionando en Modo Local');
+          return;
+        }
+        const ref = firestoreApi.doc(
+          firestoreApi.db,
+          'artifacts',
+          firestoreApi.appId,
+          'public',
+          'data',
+          'chapas_rooms',
+          state.roomCode
+        );
+        unsubscribeRoom = firestoreApi.onSnapshot(ref, (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          isApplyingRemote = true;
+          if (data.mode && MODES[data.mode]) state.mode = data.mode;
+          if (typeof data.squares === 'number') state.squares = data.squares;
+          if (typeof data.numLanes === 'number') state.numLanes = data.numLanes;
+          if (data.roadTex) state.roadTex = data.roadTex;
+          if (data.vergeTex) state.vergeTex = data.vergeTex;
+          if (typeof data.diceValue === 'number') state.diceValue = data.diceValue;
+          if (Array.isArray(data.diceHistory)) state.diceHistory = data.diceHistory;
+          if (Array.isArray(data.riders) && data.riders.length === NUM_RIDERS) {
+            state.riders = data.riders;
+          }
+          syncAllUI();
+          drawAll();
+          isApplyingRemote = false;
+        }, () => {
+          showToast('Error de conexión en sala');
+        });
+        scheduleSync();
+        showToast(`Conectado a sala ${state.roomCode}`);
+      } else {
+        showToast('Modo Local activado');
+      }
+    }
+
+    // ==================== MODOS & REUBICACIÓN ====================
+    function applyMode(modeId, resetPositions = true) {
+      const preset = MODES[modeId];
+      if (!preset) return;
+      state.mode = preset.id;
+      state.squares = preset.squares;
+      state.numLanes = preset.numLanes;
+      state.roadTex = preset.roadTex;
+      state.vergeTex = preset.vergeTex;
+
+      if (resetPositions) {
+        state.riders.forEach((r, idx) => {
+          r.square = Math.floor(idx / state.numLanes) + 0.5;
+          r.lane = (idx % state.numLanes) + 0.5;
+        });
+        scrollSquare = 0;
+      } else {
+        // Reubicar dentro de numLanes sin perder fotos, nombres ni dorsales
+        state.riders.forEach((r) => {
+          r.lane = Math.max(0.5, Math.min(state.numLanes - 0.5, r.lane));
+          if (r.lane > state.numLanes - 0.5) r.lane = state.numLanes - 0.5;
+        });
+      }
+
+      syncAllUI();
+      drawAll();
+      scheduleSync();
+      showToast(`${preset.name}: ${preset.squares} casillas · ${preset.numLanes} carriles`);
+    }
+
+    // ==================== DADO 1-6 ====================
+    const DICE_PIPS = {
+      1: [4],
+      2: [2, 6],
+      3: [2, 4, 6],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    function renderDiceFace(val) {
+      const box = document.getElementById('diceBox');
+      box.innerHTML = '';
+      const active = new Set(DICE_PIPS[val] || DICE_PIPS[6]);
+      for (let i = 0; i < 9; i++) {
+        const pip = document.createElement('span');
+        pip.className = active.has(i)
+          ? 'w-2 h-2 rounded-full bg-slate-900 place-self-center'
+          : 'w-2 h-2 rounded-full bg-transparent place-self-center';
+        box.appendChild(pip);
+      }
+      document.getElementById('diceValueText').textContent = String(val);
+    }
+
+    function renderDiceHistory() {
+      const wrap = document.getElementById('diceHistory');
+      wrap.innerHTML = '';
+      state.diceHistory.slice(-8).forEach((n) => {
+        const chip = document.createElement('span');
+        chip.className = 'w-5 h-5 rounded bg-slate-800 border border-slate-700 text-[10px] font-bold text-amber-300 flex items-center justify-center shrink-0';
+        chip.textContent = n;
+        wrap.appendChild(chip);
+      });
+    }
+
+    function rollDice() {
+      const box = document.getElementById('diceBox');
+      box.classList.remove('dice-rolling');
+      void box.offsetWidth;
+      box.classList.add('dice-rolling');
+      playTone(320, 0.06, 'square', 0.05);
+      setTimeout(() => playTone(520, 0.11, 'triangle', 0.07), 90);
+
+      const result = Math.floor(Math.random() * 6) + 1;
+      state.diceValue = result;
+      state.diceHistory.push(result);
+      if (state.diceHistory.length > 30) state.diceHistory.shift();
+      renderDiceFace(result);
+      renderDiceHistory();
+      scheduleSync();
+    }
+
+    // ==================== GEOMETRÍA & RENDERIZADO VERTICAL ====================
+    function getGeometry() {
+      const w = roadCanvas.clientWidth || 400;
+      const h = roadCanvas.clientHeight || 600;
+      const cellPx = BASE_CELL_PX * state.zoom;
+      const maxRoadW = Math.max(180, w - 32);
+      const roadW = Math.min(cellPx * state.numLanes, maxRoadW);
+      const laneW = roadW / state.numLanes;
+      const roadLeft = (w - roadW) / 2;
+      const baseY = h - 72; // Salida abajo
+      return { w, h, cellPx, roadW, laneW, roadLeft, baseY };
+    }
+
+    function squareToScreenY(sq, g) {
+      return g.baseY - (sq - scrollSquare) * g.cellPx;
+    }
+
+    function laneToScreenX(ln, g) {
+      return g.roadLeft + ln * g.laneW;
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const rect = roadCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const g = getGeometry();
+      const lane = (x - g.roadLeft) / g.laneW;
+      const square = scrollSquare + (g.baseY - y) / g.cellPx;
+      return { x, y, lane, square, g };
+    }
+
+    function drawRoad() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = roadContainer.clientWidth;
+      const h = roadContainer.clientHeight;
+      if (roadCanvas.width !== Math.floor(w * dpr) || roadCanvas.height !== Math.floor(h * dpr)) {
+        roadCanvas.width = Math.floor(w * dpr);
+        roadCanvas.height = Math.floor(h * dpr);
+      }
+      roadCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const g = getGeometry();
+
+      // Arcenes
+      if (state.vergeTex === 'rock') {
+        roadCtx.fillStyle = '#334155';
+      } else if (state.vergeTex === 'crowd') {
+        roadCtx.fillStyle = '#1e293b';
+      } else {
+        roadCtx.fillStyle = '#14532d';
+      }
+      roadCtx.fillRect(0, 0, w, h);
+
+      // Detalle arcenes
+      const startSq = Math.floor(scrollSquare) - 2;
+      const endSq = Math.ceil(scrollSquare + h / g.cellPx) + 2;
+      for (let sq = startSq; sq <= endSq; sq++) {
+        const y = squareToScreenY(sq, g);
+        if (state.vergeTex === 'crowd') {
+          const colors = ['#f43f5e', '#f59e0b', '#38bdf8', '#a855f7', '#22c55e', '#f8fafc'];
+          const c1 = colors[Math.abs(sq * 3) % colors.length];
+          const c2 = colors[Math.abs(sq * 7 + 1) % colors.length];
+          roadCtx.fillStyle = c1;
+          roadCtx.fillRect(0, y - g.cellPx * 0.45, Math.max(0, g.roadLeft - 10), g.cellPx * 0.35);
+          roadCtx.fillStyle = c2;
+          roadCtx.fillRect(g.roadLeft + g.roadW + 10, y - g.cellPx * 0.45, Math.max(0, w - (g.roadLeft + g.roadW + 10)), g.cellPx * 0.35);
+        } else if (state.vergeTex === 'rock') {
+          roadCtx.fillStyle = 'rgba(15,23,42,0.45)';
+          roadCtx.fillRect(4, y - g.cellPx * 0.5, Math.max(0, g.roadLeft - 16), 8);
+          roadCtx.fillRect(g.roadLeft + g.roadW + 12, y - g.cellPx * 0.5, Math.max(0, w - (g.roadLeft + g.roadW + 16)), 8);
+        } else {
+          roadCtx.fillStyle = 'rgba(255,255,255,0.05)';
+          roadCtx.fillRect(0, y - g.cellPx * 0.5, Math.max(0, g.roadLeft - 6), 4);
+        }
+      }
+
+      // Carretera
+      if (state.roadTex === 'pave') {
+        roadCtx.fillStyle = '#57534e';
+      } else if (state.roadTex === 'dirt') {
+        roadCtx.fillStyle = '#78350f';
+      } else if (state.roadTex === 'asphalt_worn') {
+        roadCtx.fillStyle = '#27272a';
+      } else {
+        roadCtx.fillStyle = '#1e293b';
+      }
+      roadCtx.fillRect(g.roadLeft, 0, g.roadW, h);
+
+      // Textura interior de carretera
+      for (let sq = startSq; sq <= endSq; sq++) {
+        const y = squareToScreenY(sq, g);
+        if (state.roadTex === 'pave') {
+          roadCtx.strokeStyle = 'rgba(28,25,23,0.45)';
+          roadCtx.lineWidth = 1.5;
+          const rows = 3;
+          for (let r = 0; r < rows; r++) {
+            const ry = y - (r / rows) * g.cellPx;
+            roadCtx.beginPath();
+            roadCtx.moveTo(g.roadLeft, ry);
+            roadCtx.lineTo(g.roadLeft + g.roadW, ry);
+            roadCtx.stroke();
+          }
+        } else if (state.roadTex === 'asphalt_worn') {
+          roadCtx.fillStyle = 'rgba(255,255,255,0.04)';
+          roadCtx.fillRect(g.roadLeft + g.roadW * 0.2, y - g.cellPx * 0.7, g.roadW * 0.18, 6);
+          roadCtx.fillRect(g.roadLeft + g.roadW * 0.65, y - g.cellPx * 0.3, g.roadW * 0.22, 5);
+        } else if (state.roadTex === 'dirt') {
+          roadCtx.fillStyle = 'rgba(254,243,199,0.06)';
+          roadCtx.fillRect(g.roadLeft + 10, y - g.cellPx * 0.5, g.roadW - 20, 3);
+        }
+
+        // Líneas horizontales de casilla
+        if (sq >= 0 && sq <= state.squares) {
+          roadCtx.strokeStyle = sq === 0 || sq === state.squares ? '#facc15' : 'rgba(248,250,252,0.22)';
+          roadCtx.lineWidth = sq === 0 || sq === state.squares ? 4 : 1;
+          roadCtx.beginPath();
+          roadCtx.moveTo(g.roadLeft, y);
+          roadCtx.lineTo(g.roadLeft + g.roadW, y);
+          roadCtx.stroke();
+
+          // Número de casilla
+          if (sq % 5 === 0 || state.squares <= 20) {
+            roadCtx.fillStyle = 'rgba(255,255,255,0.65)';
+            roadCtx.font = '700 11px Inter, sans-serif';
+            roadCtx.textAlign = 'left';
+            roadCtx.fillText(sq === 0 ? 'SALIDA' : sq === state.squares ? 'META' : `${sq}`, g.roadLeft + 6, y - 5);
+          }
+        }
+      }
+
+      // Líneas divisorias de carriles
+      roadCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+      roadCtx.lineWidth = 1.5;
+      roadCtx.setLineDash([8, 8]);
+      for (let l = 1; l < state.numLanes; l++) {
+        const lx = g.roadLeft + l * g.laneW;
+        roadCtx.beginPath();
+        roadCtx.moveTo(lx, 0);
+        roadCtx.lineTo(lx, h);
+        roadCtx.stroke();
+      }
+      roadCtx.setLineDash([]);
+
+      // Bordes laterales de carretera
+      roadCtx.strokeStyle = '#e2e8f0';
+      roadCtx.lineWidth = 3;
+      roadCtx.strokeRect(g.roadLeft, 0, g.roadW, h);
+
+      // Chapas (30 ciclistas)
+      const radius = Math.max(16, Math.min(g.laneW * 0.42, g.cellPx * 0.42, 34));
+      state.riders.forEach((rider) => {
+        const cx = laneToScreenX(rider.lane, g);
+        const cy = squareToScreenY(rider.square, g);
+        if (cy < -radius * 2 || cy > h + radius * 2) return;
+
+        roadCtx.save();
+        // Sombra
+        roadCtx.fillStyle = 'rgba(0,0,0,0.45)';
+        roadCtx.beginPath();
+        roadCtx.arc(cx + 2, cy + 4, radius, 0, Math.PI * 2);
+        roadCtx.fill();
+
+        // Borde metálico dentado clásico de chapa
+        const teeth = 18;
+        roadCtx.fillStyle = '#cbd5e1';
+        roadCtx.beginPath();
+        for (let t = 0; t < teeth * 2; t++) {
+          const ang = (t * Math.PI) / teeth;
+          const rad = t % 2 === 0 ? radius + 2.5 : radius - 0.5;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (t === 0) roadCtx.moveTo(px, py);
+          else roadCtx.lineTo(px, py);
+        }
+        roadCtx.closePath();
+        roadCtx.fill();
+
+        // Aro de color de maillot
+        roadCtx.fillStyle = rider.color || '#3b82f6';
+        roadCtx.beginPath();
+        roadCtx.arc(cx, cy, radius - 2.5, 0, Math.PI * 2);
+        roadCtx.fill();
+
+        // Foto circular
+        const img = ensureRiderImage(rider);
+        roadCtx.save();
+        roadCtx.beginPath();
+        roadCtx.arc(cx, cy, radius - 6, 0, Math.PI * 2);
+        roadCtx.clip();
+        if (img && img.complete && img.naturalWidth > 0) {
+          roadCtx.drawImage(img, cx - (radius - 6), cy - (radius - 6), (radius - 6) * 2, (radius - 6) * 2);
+        } else {
+          roadCtx.fillStyle = '#0f172a';
+          roadCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+          roadCtx.fillStyle = '#ffffff';
+          roadCtx.font = `800 ${Math.round(radius * 0.72)}px "Barlow Condensed", sans-serif`;
+          roadCtx.textAlign = 'center';
+          roadCtx.textBaseline = 'middle';
+          roadCtx.fillText(String(rider.number), cx, cy + 1);
+        }
+        roadCtx.restore();
+
+        // Dorsal inferior
+        roadCtx.fillStyle = 'rgba(2,6,23,0.85)';
+        roadCtx.fillRect(cx - 13, cy + radius - 11, 26, 12);
+        roadCtx.fillStyle = '#f8fafc';
+        roadCtx.font = '700 9px Inter, sans-serif';
+        roadCtx.textAlign = 'center';
+        roadCtx.textBaseline = 'middle';
+        roadCtx.fillText(`#${rider.number}`, cx, cy + radius - 5);
+
+        roadCtx.restore();
+      });
+    }
+
+    function drawMinimap() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = minimapCanvas.clientWidth || 44;
+      const h = minimapCanvas.clientHeight || 300;
+      if (minimapCanvas.width !== Math.floor(w * dpr) || minimapCanvas.height !== Math.floor(h * dpr)) {
+        minimapCanvas.width = Math.floor(w * dpr);
+        minimapCanvas.height = Math.floor(h * dpr);
+      }
+      minimapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      minimapCtx.fillStyle = '#0f172a';
+      minimapCtx.fillRect(0, 0, w, h);
+
+      // Carretera en minimapa (proporcional a numLanes: 4 en Montaña, 6 en Sprint/Clásica)
+      const roadW = (state.numLanes / 6) * (w - 8);
+      const roadX = (w - roadW) / 2;
+      minimapCtx.fillStyle = '#334155';
+      minimapCtx.fillRect(roadX, 0, roadW, h);
+
+      // Puntos de ciclistas
+      state.riders.forEach((r) => {
+        const ratio = Math.max(0, Math.min(1, r.square / state.squares));
+        const y = h - ratio * h;
+        const x = roadX + (r.lane / state.numLanes) * roadW;
+        minimapCtx.fillStyle = r.color || '#facc15';
+        minimapCtx.beginPath();
+        minimapCtx.arc(x, y, 2.2, 0, Math.PI * 2);
+        minimapCtx.fill();
+      });
+
+      // Ventana visible actual
+      const g = getGeometry();
+      const visibleSquares = h / g.cellPx;
+      const yBottom = h - (scrollSquare / state.squares) * h;
+      const yTop = h - ((scrollSquare + visibleSquares) / state.squares) * h;
+      minimapCtx.strokeStyle = '#f59e0b';
+      minimapCtx.lineWidth = 1.5;
+      minimapCtx.strokeRect(1, Math.min(yTop, yBottom), w - 2, Math.max(8, Math.abs(yBottom - yTop)));
+    }
+
+    function drawAll() {
+      drawRoad();
+      drawMinimap();
+    }
+
+    // ==================== INTERACCIÓN ARRASTRAR & PAN ====================
+    function hitTestRider(clientX, clientY) {
+      const { x, y, g } = screenToWorld(clientX, clientY);
+      const radius = Math.max(18, Math.min(g.laneW * 0.45, g.cellPx * 0.45, 36));
+      for (let i = state.riders.length - 1; i >= 0; i--) {
+        const r = state.riders[i];
+        const cx = laneToScreenX(r.lane, g);
+        const cy = squareToScreenY(r.square, g);
+        if (Math.hypot(x - cx, y - cy) <= radius + 4) return r;
+      }
+      return null;
+    }
+
+    roadCanvas.addEventListener('pointerdown', (e) => {
+      const hit = hitTestRider(e.clientX, e.clientY);
+      if (hit) {
+        dragRiderId = hit.id;
+        // Llevar al frente
+        state.riders = state.riders.filter((r) => r.id !== hit.id).concat(hit);
+        const pt = screenToWorld(e.clientX, e.clientY);
+        dragOffset.sq = hit.square - pt.square;
+        dragOffset.ln = hit.lane - pt.lane;
+        roadCanvas.setPointerCapture(e.pointerId);
+        playTone(460, 0.05, 'sine', 0.05);
+      } else {
+        isPanning = true;
+        panStartY = e.clientY;
+        panStartScrollSq = scrollSquare;
+        roadCanvas.setPointerCapture(e.pointerId);
+      }
+    });
+
+    roadCanvas.addEventListener('pointermove', (e) => {
+      if (dragRiderId !== null) {
+        const rider = state.riders.find((r) => r.id === dragRiderId);
+        if (!rider) return;
+        const pt = screenToWorld(e.clientX, e.clientY);
+        rider.square = Math.max(0, Math.min(state.squares, pt.square + dragOffset.sq));
+        rider.lane = Math.max(0.45, Math.min(state.numLanes - 0.45, pt.lane + dragOffset.ln));
+        drawAll();
+        return;
+      }
+      if (isPanning) {
+        const g = getGeometry();
+        const deltaY = e.clientY - panStartY;
+        scrollSquare = Math.max(-1, Math.min(state.squares + 1, panStartScrollSq + deltaY / g.cellPx));
+        drawAll();
+        return;
+      }
+      const hit = hitTestRider(e.clientX, e.clientY);
+      const tip = document.getElementById('riderTooltip');
+      if (hit) {
+        tip.classList.remove('hidden');
+        tip.style.left = `${e.clientX + 14}px`;
+        tip.style.top = `${e.clientY + 14}px`;
+        document.getElementById('tooltipTitle').textContent = `#${hit.number} ${hit.name}`;
+        document.getElementById('tooltipMeta').textContent = `Casilla ${hit.square.toFixed(1)} · Carril ${Math.min(state.numLanes, Math.max(1, Math.floor(hit.lane) + 1))}`;
+      } else {
+        tip.classList.add('hidden');
+      }
+    });
+
+    function finishPointer() {
+      if (dragRiderId !== null) {
+        const rider = state.riders.find((r) => r.id === dragRiderId);
+        if (rider && state.snap) {
+          rider.square = Math.max(0.5, Math.min(state.squares - 0.5, Math.floor(rider.square) + 0.5));
+          rider.lane = Math.max(0.5, Math.min(state.numLanes - 0.5, Math.floor(rider.lane) + 0.5));
+        }
+        dragRiderId = null;
+        renderRidersList();
+        scheduleSync();
+        drawAll();
+      }
+      isPanning = false;
+    }
+
+    roadCanvas.addEventListener('pointerup', finishPointer);
+    roadCanvas.addEventListener('pointercancel', finishPointer);
+
+    roadCanvas.addEventListener('dblclick', (e) => {
+      const hit = hitTestRider(e.clientX, e.clientY);
+      if (hit) openRiderModal(hit.id);
+    });
+
+    roadCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const g = getGeometry();
+      scrollSquare = Math.max(-1, Math.min(state.squares + 1, scrollSquare - e.deltaY / g.cellPx));
+      drawAll();
+    }, { passive: false });
+
+    minimapCanvas.addEventListener('pointerdown', (e) => {
+      const rect = minimapCanvas.getBoundingClientRect();
+      const ratio = 1 - (e.clientY - rect.top) / rect.height;
+      scrollSquare = Math.max(0, Math.min(state.squares - 2, ratio * state.squares));
+      drawAll();
+    });
+
+    // ==================== NAVEGACIÓN RÁPIDA ====================
+    document.querySelectorAll('.jump-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.jump;
+        if (target === 'start') scrollSquare = 0;
+        else if (target === 'finish') scrollSquare = Math.max(0, state.squares - 6);
+        else if (target === 'leader') {
+          const maxSq = Math.max(...state.riders.map((r) => r.square));
+          scrollSquare = Math.max(0, maxSq - 4);
+        } else if (target === 'peloton') {
+          const avgSq = state.riders.reduce((acc, r) => acc + r.square, 0) / state.riders.length;
+          scrollSquare = Math.max(0, avgSq - 4);
+        }
+        drawAll();
+      });
+    });
+
+    // ==================== PANELES, MODALES & CICLISTAS ====================
+    function renderRidersList() {
+      const container = document.getElementById('ridersList');
+      container.innerHTML = '';
+      const sorted = [...state.riders].sort((a, b) => b.square - a.square);
+      sorted.forEach((r, idx) => {
+        const row = document.createElement('button');
+        row.className = 'w-full flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 text-left transition';
+        const thumb = r.photo || makePlaceholderAvatar(r.number, r.color);
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-mono text-slate-500 w-4">${idx + 1}</span>
+            <img src="${thumb}" class="w-8 h-8 rounded-full object-cover border border-slate-600 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">#${r.number} ${r.name}</div>
+              <div class="text-[10px] text-slate-400">Casilla ${r.square.toFixed(1)}</div>
+            </div>
+          </div>
+          <span class="text-[10px] text-amber-300 font-semibold shrink-0">Editar</span>
+        `;
+        row.addEventListener('click', () => openRiderModal(r.id));
+        container.appendChild(row);
+      });
+    }
+
+    function openRiderModal(id) {
+      const rider = state.riders.find((r) => r.id === id);
+      if (!rider) return;
+      editingRiderId = id;
+      document.getElementById('editRiderNumber').value = rider.number;
+      document.getElementById('editRiderName').value = rider.name;
+      document.getElementById('editRiderColor').value = rider.color || '#3b82f6';
+      document.getElementById('editRiderPreview').src = rider.photo || makePlaceholderAvatar(rider.number, rider.color);
+      document.getElementById('riderModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnCloseRiderModal').addEventListener('click', () => {
+      document.getElementById('riderModal').classList.add('hidden');
+      editingRiderId = null;
+    });
+
+    document.getElementById('editRiderPhotoInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || editingRiderId === null) return;
+      try {
+        const compressed = await compressPhotoTo128(file);
+        document.getElementById('editRiderPreview').src = compressed;
+        document.getElementById('editRiderPreview').dataset.pendingPhoto = compressed;
+      } catch (_) {
+        showToast('No se pudo procesar la imagen');
+      }
+    });
+
+    document.getElementById('btnSaveRiderModal').addEventListener('click', () => {
+      const rider = state.riders.find((r) => r.id === editingRiderId);
+      if (!rider) return;
+      rider.number = Math.max(1, parseInt(document.getElementById('editRiderNumber').value, 10) || rider.number);
+      rider.name = (document.getElementById('editRiderName').value || `Ciclista ${rider.number}`).trim();
+      rider.color = document.getElementById('editRiderColor').value || rider.color;
+      const preview = document.getElementById('editRiderPreview');
+      if (preview.dataset.pendingPhoto) {
+        rider.photo = preview.dataset.pendingPhoto;
+        delete preview.dataset.pendingPhoto;
+      }
+      document.getElementById('riderModal').classList.add('hidden');
+      editingRiderId = null;
+      renderRidersList();
+      scheduleSync();
+      drawAll();
+      showToast('Chapa actualizada');
+    });
+
+    function syncAllUI() {
+      const preset = MODES[state.mode] || MODES.sprint;
+      document.getElementById('headerModeName').textContent = preset.name;
+      const badge = document.getElementById('headerModeBadge');
+      badge.textContent = `${state.squares} casillas · ${state.numLanes} carriles`;
+      badge.className = `hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${preset.badgeClass}`;
+
+      document.getElementById('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
+      const snapBtn = document.getElementById('btnSnap');
+      snapBtn.className = state.snap
+        ? 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-semibold transition'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 text-xs font-semibold transition';
+
+      document.getElementById('btnMute').textContent = state.muted ? '🔇' : '🔊';
+      renderDiceFace(state.diceValue);
+      renderDiceHistory();
+      renderRidersList();
+      updateRoomBadge();
+
+      document.querySelectorAll('.road-tex-btn').forEach((btn) => {
+        const active = btn.dataset.roadTex === state.roadTex;
+        btn.className = `road-tex-btn px-3 py-2 rounded-xl border text-xs font-semibold text-left transition ${
+          active ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+        }`;
+      });
+
+      document.querySelectorAll('.verge-tex-btn').forEach((btn) => {
+        const active = btn.dataset.vergeTex === state.vergeTex;
+        btn.className = `verge-tex-btn px-2.5 py-2 rounded-xl border text-xs font-semibold text-center transition ${
+          active ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+        }`;
+      });
+    }
+
+    function updateRoomBadge() {
+      const dot = document.getElementById('roomDot');
+      const label = document.getElementById('roomLabel');
+      if (state.connectionMode === 'online' && firestoreApi) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = `Sala: ${state.roomCode}`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        label.textContent = 'Local';
+      }
+    }
+
+    // ==================== EXPORTAR / IMPORTAR JSON ====================
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chapas_${state.mode}_${state.roomCode.toLowerCase()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Partida exportada en .json');
+    }
+
+    function importJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data && Array.isArray(data.riders) && data.riders.length === NUM_RIDERS) {
+            state = { ...state, ...data };
+            syncAllUI();
+            scheduleSync();
+            drawAll();
+            document.getElementById('menuModal').classList.add('hidden');
+            showToast('Partida cargada correctamente');
+          } else {
+            showToast('Archivo JSON no válido');
+          }
+        } catch (_) {
+          showToast('Error al leer el archivo JSON');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== EVENTOS GENERALES ====================
+    document.getElementById('btnRollDice').addEventListener('click', rollDice);
+    document.getElementById('btnMute').addEventListener('click', () => {
+      state.muted = !state.muted;
+      syncAllUI();
+      saveLocal();
+    });
+    document.getElementById('btnSnap').addEventListener('click', () => {
+      state.snap = !state.snap;
+      syncAllUI();
+      saveLocal();
+    });
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      state.zoom = Math.min(1.6, +(state.zoom + 0.15).toFixed(2));
+      syncAllUI();
+      drawAll();
+    });
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      state.zoom = Math.max(0.65, +(state.zoom - 0.15).toFixed(2));
+      syncAllUI();
+      drawAll();
+    });
+
+    document.getElementById('btnOpenMenu').addEventListener('click', () => document.getElementById('menuModal').classList.remove('hidden'));
+    document.getElementById('btnCloseMenu').addEventListener('click', () => document.getElementById('menuModal').classList.add('hidden'));
+
+    document.querySelectorAll('.mode-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        applyMode(card.dataset.selectMode, true);
+        document.getElementById('menuModal').classList.add('hidden');
+      });
+    });
+
+    document.getElementById('btnDrawerTextures').addEventListener('click', () => {
+      document.getElementById('drawerTextures').classList.toggle('hidden');
+      document.getElementById('drawerRiders').classList.add('hidden');
+      drawAll();
+    });
+    document.getElementById('btnDrawerRiders').addEventListener('click', () => {
+      document.getElementById('drawerRiders').classList.toggle('hidden');
+      document.getElementById('drawerTextures').classList.add('hidden');
+      drawAll();
+    });
+    document.querySelectorAll('[data-close-drawer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.closeDrawer).classList.add('hidden');
+        drawAll();
+      });
+    });
+
+    document.querySelectorAll('.road-tex-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.roadTex = btn.dataset.roadTex;
+        syncAllUI();
+        scheduleSync();
+        drawAll();
+      });
+    });
+    document.querySelectorAll('.verge-tex-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.vergeTex = btn.dataset.vergeTex;
+        syncAllUI();
+        scheduleSync();
+        drawAll();
+      });
+    });
+
+    document.getElementById('btnResetPositions').addEventListener('click', () => {
+      applyMode(state.mode, true);
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', exportJson);
+    document.getElementById('btnMenuExport').addEventListener('click', exportJson);
+    document.getElementById('inputImportJson').addEventListener('change', (e) => importJsonFile(e.target.files?.[0]));
+    document.getElementById('inputMenuImportJson').addEventListener('change', (e) => importJsonFile(e.target.files?.[0]));
+
+    // Modal Sala
+    let pendingRoomMode = 'local';
+    function openRoomModal() {
+      pendingRoomMode = state.connectionMode;
+      document.getElementById('roomCodeInput').value = state.roomCode;
+      const isOnline = pendingRoomMode === 'online';
+      document.getElementById('tabModeLocal').className = `py-2 rounded-lg text-xs font-bold transition ${!isOnline ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`;
+      document.getElementById('tabModeOnline').className = `py-2 rounded-lg text-xs font-bold transition ${isOnline ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'}`;
+      document.getElementById('onlineRoomFields').classList.toggle('hidden', !isOnline);
+      document.getElementById('roomModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnRoomBadge').addEventListener('click', openRoomModal);
+    document.getElementById('btnOpenRoomFromMenu').addEventListener('click', () => {
+      document.getElementById('menuModal').classList.add('hidden');
+      openRoomModal();
+    });
+    document.getElementById('btnCloseRoomModal').addEventListener('click', () => document.getElementById('roomModal').classList.add('hidden'));
+    document.getElementById('tabModeLocal').addEventListener('click', () => {
+      pendingRoomMode = 'local';
+      document.getElementById('tabModeLocal').className = 'py-2 rounded-lg text-xs font-bold bg-slate-800 text-white transition';
+      document.getElementById('tabModeOnline').className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('onlineRoomFields').classList.add('hidden');
+    });
+    document.getElementById('tabModeOnline').addEventListener('click', () => {
+      pendingRoomMode = 'online';
+      document.getElementById('tabModeOnline').className = 'py-2 rounded-lg text-xs font-bold bg-sky-600 text-white transition';
+      document.getElementById('tabModeLocal').className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('onlineRoomFields').classList.remove('hidden');
+    });
+    document.getElementById('btnCopyRoomCode').addEventListener('click', () => {
+      const code = document.getElementById('roomCodeInput').value.trim().toUpperCase() || 'VUELTA2026';
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`Código ${code} copiado`);
+    });
+    document.getElementById('btnApplyRoom').addEventListener('click', () => {
+      const code = document.getElementById('roomCodeInput').value;
+      connectRoom(pendingRoomMode, code);
+      document.getElementById('roomModal').classList.add('hidden');
+    });
+
+    window.addEventListener('resize', drawAll);
+
+    // ==================== ARRANQUE ====================
+    loadLocal();
+    syncAllUI();
+    drawAll();
+    if (state.connectionMode === 'online' && firestoreApi) {
+      connectRoom('online', state.roomCode);
+    }
+  </script>
+</body>
+</html>
