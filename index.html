@@ -497,14 +497,15 @@
               team: src.team || `Equipo ${Math.floor(i / 2) + 1}`,
               role: src.role === 'gregario' ? 'gregario' : 'lider',
               color: src.color || DEFAULT_MAILLOT,
-              photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
-              square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
-              lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0))
-            };
-          }
+            photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
+            square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
+            lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0)),
+            lastPreRollSquare: typeof src.lastPreRollSquare === 'number' ? src.lastPreRollSquare : null
+          };
         }
-        return base;
       }
+      return base;
+    }
 
       function loadRaceState(modeId) {
         let parsed = null;
@@ -1023,6 +1024,7 @@
       function animateMoveRider(rider, steps) {
         if (isAnimatingMove || steps <= 0) return;
         isAnimatingMove = true;
+        rider.lastPreRollSquare = rider.square;
 
         const targetSq = Math.min(MAX_SQUARE, rider.square + steps);
         const dest = findBestSlotLeftToRight(targetSq, rider.id);
@@ -1079,6 +1081,9 @@
         if (autoMove) {
           const rider = state.riders.find((r) => r.id === selectedRiderId);
           if (rider) animateMoveRider(rider, val);
+        } else {
+          const rider = state.riders.find((r) => r.id === selectedRiderId);
+          if (rider) rider.lastPreRollSquare = rider.square;
         }
       }
 
@@ -1111,7 +1116,8 @@
         if (!greg || greg.role !== 'gregario') return showToast('Selecciona un gregario para ceder su tirada');
         const leader = getTeamLeaderForGregario(greg);
         if (!leader) return showToast('Este equipo no tiene un líder asignado');
-        if (Math.abs(leader.square - greg.square) > 1) return showToast('El gregario debe estar en contacto con su líder (0 o 1 casilla)');
+        const refSquare = typeof greg.lastPreRollSquare === 'number' ? greg.lastPreRollSquare : greg.square;
+        if (Math.abs(leader.square - refSquare) > 1) return showToast('El gregario debía estar en contacto con su líder antes de tirar (0 o 1 casilla)');
         const maxGive = Math.max(0, state.diceValue);
         giveAmountInput.max = String(maxGive);
         giveAmountInput.value = String(Math.floor(maxGive / 2));
