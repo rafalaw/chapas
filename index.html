@@ -399,6 +399,7 @@
 
       const photoCache = new Map();
       const sceneryCache = new Map();
+      const memoryStateByMode = new Map();
 
       const roadCanvas = document.getElementById('roadCanvas');
       const roadCtx = roadCanvas.getContext('2d');
@@ -468,39 +469,99 @@
         };
       }
 
-      function loadRaceState(modeId) {
-        try {
-          const raw = localStorage.getItem(getStorageKey(modeId));
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.riders) && parsed.riders.length === NUM_RIDERS) {
-              if (!Array.isArray(parsed.scenery) || parsed.scenery.length !== 3) {
-                parsed.scenery = [
-                  { left: null, road: null, right: null },
-                  { left: null, road: null, right: null },
-                  { left: null, road: null, right: null }
-                ];
-              }
-              if (!parsed.gcTimes) parsed.gcTimes = {};
-              if (!parsed.stageNumber) parsed.stageNumber = 1;
-              parsed.riders.forEach((r, idx) => {
-                if (!r.team) r.team = `Equipo ${Math.floor(idx / 2) + 1}`;
-                if (!r.role) r.role = idx % 2 === 0 ? 'lider' : 'gregario';
-                r.lane = Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(r.lane) || 0));
-              });
-              return parsed;
-            }
+      function normalizeRaceState(modeId, parsed) {
+        const base = createDefaultState(modeId);
+        if (!parsed || typeof parsed !== 'object') return base;
+        base.stageNumber = Number(parsed.stageNumber) || 1;
+        base.diceValue = Number(parsed.diceValue) || 1;
+        base.diceHistory = Array.isArray(parsed.diceHistory) ? parsed.diceHistory.slice(-30) : [];
+        base.gcTimes = (parsed.gcTimes && typeof parsed.gcTimes === 'object') ? parsed.gcTimes : {};
+
+        if (Array.isArray(parsed.scenery)) {
+          for (let i = 0; i < 3; i++) {
+            const seg = parsed.scenery[i] || {};
+            base.scenery[i] = {
+              left: typeof seg.left === 'string' && seg.left ? seg.left : null,
+              road: typeof seg.road === 'string' && seg.road ? seg.road : null,
+              right: typeof seg.right === 'string' && seg.right ? seg.right : null
+            };
           }
-        } catch (_) {}
-        return createDefaultState(modeId);
+        }
+
+        if (Array.isArray(parsed.riders) && parsed.riders.length > 0) {
+          for (let i = 0; i < NUM_RIDERS; i++) {
+            const src = parsed.riders[i] || base.riders[i];
+            base.riders[i] = {
+              id: i + 1,
+              name: src.name || `Ciclista ${i + 1}`,
+              team: src.team || `Equipo ${Math.floor(i / 2) + 1}`,
+              role: src.role === 'gregario' ? 'gregario' : 'lider',
+              color: src.color || DEFAULT_MAILLOT,
+              photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
+              square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
+              lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0))
+            };
+          }
+        }
+        return base;
       }
 
-      function saveLocal() {
+      function loadRaceState(modeId) {
+        let parsed = null;
+        if (memoryStateByMode.has(modeId)) {
+          parsed = memoryStateByMode.get(modeId);
+        }
+        if (!parsed) {
+          try {
+            const raw = localStorage.getItem(getStorageKey(modeId));
+            if (raw) parsed = JSON.parse(raw);
+          } catch (_) {}
+        }
+        return parsed ? normalizeRaceState(modeId, parsed) : createDefaultState(modeId);
+      }
+
+      function cloneStateForStorage(st) {
+        return {
+          mode: st.mode,
+          stageNumber: st.stageNumber,
+          diceValue: st.diceValue,
+          diceHistory: Array.isArray(st.diceHistory) ? st.diceHistory.slice(-30) : [],
+          riders: st.riders.map((r) => ({ ...r })),
+          scenery: (st.scenery || []).map((seg) => ({
+            left: seg?.left || null,
+            road: seg?.road || null,
+            right: seg?.right || null
+          })),
+          gcTimes: { ...(st.gcTimes || {}) }
+        };
+      }
+
+      function saveLocal(options = {}) {
+        const silent = Boolean(options.silent);
+        if (!state || !state.mode) return;
+        const snapshot = cloneStateForStorage(state);
+        memoryStateByMode.set(state.mode, snapshot);
+
         try {
           localStorage.setItem(ACTIVE_MODE_KEY, state.mode);
-          localStorage.setItem(getStorageKey(state.mode), JSON.stringify(state));
-        } catch (_) {
-          showToast('Almacenamiento lleno: usa imágenes más ligeras o guarda .json');
+          localStorage.setItem(getStorageKey(state.mode), JSON.stringify(snapshot));
+        } catch (err) {
+          // Si supera la cuota de localStorage (muy común con texturas en varios modos),
+          // intentamos al menos guardar el estado sin texturas/fotos en disco, manteniendo
+          // el respaldo completo en memoria durante la sesión.
+          try {
+            const lite = cloneStateForStorage(snapshot);
+            lite.scenery = [
+              { left: null, road: null, right: null },
+              { left: null, road: null, right: null },
+              { left: null, road: null, right: null }
+            ];
+            lite.riders = lite.riders.map((r) => ({ ...r, photo: null }));
+            localStorage.setItem(getStorageKey(state.mode), JSON.stringify(lite));
+          } catch (_) {}
+          if (!silent) {
+            showToast('Espacio del navegador lleno: cambios en memoria. Usa Guardar (.json)');
+          }
         }
         if (typeof window.__chapasPushOnline === 'function') {
           window.__chapasPushOnline(state);
@@ -514,8 +575,6 @@
         const roadW = Math.min(w * 0.84, 560);
         const roadLeft = (w - roadW) / 2;
         const roadRight = roadLeft + roadW;
-        // 5 carriles virtuales en el ancho de la carretera: los 2 extremos quedan libres
-        // y las 3 columnas jugables ocupan los carriles centrales (1, 2, 3)
         const totalVirtualLanes = 5;
         const lanePitch = roadW / totalVirtualLanes;
         const visualLaneW = lanePitch;
@@ -545,11 +604,12 @@
 
       function getCachedImage(cache, key, dataUrl) {
         if (!dataUrl) return null;
-        if (cache.has(key)) return cache.get(key);
+        const entry = cache.get(key);
+        if (entry && entry.src === dataUrl) return entry.img;
         const img = new Image();
         img.onload = () => drawAll();
         img.src = dataUrl;
-        cache.set(key, img);
+        cache.set(key, { src: dataUrl, img });
         return img;
       }
 
@@ -596,15 +656,15 @@
           roadCtx.fillRect(roadRight, clipTop, w - roadRight, bandH);
 
           if (tex.left) {
-            const img = getCachedImage(sceneryCache, `seg${seg.id}_l`, tex.left);
+            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_l`, tex.left);
             drawTiledVerticalClipped(roadCtx, img, 0, clipTop, roadLeft, bandH, yBottom);
           }
           if (tex.road) {
-            const img = getCachedImage(sceneryCache, `seg${seg.id}_r`, tex.road);
+            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_r`, tex.road);
             drawTiledVerticalClipped(roadCtx, img, roadLeft, clipTop, roadW, bandH, yBottom);
           }
           if (tex.right) {
-            const img = getCachedImage(sceneryCache, `seg${seg.id}_ri`, tex.right);
+            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_ri`, tex.right);
             drawTiledVerticalClipped(roadCtx, img, roadRight, clipTop, w - roadRight, bandH, yBottom);
           }
         });
@@ -686,11 +746,9 @@
           if (baseY < -g.radius * 2 || baseY > g.h + g.radius * 2) return;
 
           const isSel = r.id === selectedRiderId;
-          // Pequeño levantamiento óptico al seleccionar para dar profundidad sin añadir aros
           const y = isSel ? baseY - 1.5 : baseY;
           roadCtx.save();
 
-          // Sombra de contacto pegada a la chapa (más densa en la seleccionada)
           roadCtx.beginPath();
           roadCtx.arc(x, baseY + (isSel ? 2.4 : 1.4), g.radius * (isSel ? 1.01 : 0.99), 0, Math.PI * 2);
           roadCtx.fillStyle = isSel ? 'rgba(0,0,0,0.68)' : 'rgba(0,0,0,0.5)';
@@ -722,7 +780,7 @@
           roadCtx.fill();
 
           if (r.photo) {
-            const img = getCachedImage(photoCache, `r_${r.id}`, r.photo);
+            const img = getCachedImage(photoCache, `${state.mode}_r_${r.id}`, r.photo);
             if (img && img.complete && img.naturalWidth > 0) {
               roadCtx.save();
               roadCtx.beginPath();
@@ -1351,32 +1409,48 @@
         showToast('Ciclistas colocados en la salida');
       });
 
+      function updateEraButtons() {
+        const actBtn = document.getElementById('btnEraActual');
+        const retBtn = document.getElementById('btnEraRetro');
+        actBtn.className = `era-btn py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider ${
+          selectedEra === 'actual' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'
+        }`;
+        retBtn.className = `era-btn py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider ${
+          selectedEra === 'retro' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'
+        }`;
+      }
+
       document.getElementById('btnStartFromCover').addEventListener('click', () => {
         document.getElementById('coverScreen').classList.add('hidden');
+        selectedEra = MODES[state.mode]?.era || 'actual';
+        updateEraButtons();
         document.getElementById('menuModal').classList.remove('hidden');
       });
       document.getElementById('btnEraActual').addEventListener('click', () => {
         selectedEra = 'actual';
-        document.getElementById('btnEraActual').className = 'era-btn py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider';
-        document.getElementById('btnEraRetro').className = 'era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider';
+        updateEraButtons();
       });
       document.getElementById('btnEraRetro').addEventListener('click', () => {
         selectedEra = 'retro';
-        document.getElementById('btnEraRetro').className = 'era-btn py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider';
-        document.getElementById('btnEraActual').className = 'era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider';
+        updateEraButtons();
       });
-      document.getElementById('btnOpenMenu').addEventListener('click', () => document.getElementById('menuModal').classList.remove('hidden'));
+      document.getElementById('btnOpenMenu').addEventListener('click', () => {
+        selectedEra = MODES[state.mode]?.era || 'actual';
+        updateEraButtons();
+        document.getElementById('menuModal').classList.remove('hidden');
+      });
       document.getElementById('btnCloseMenu').addEventListener('click', () => document.getElementById('menuModal').classList.add('hidden'));
       document.querySelectorAll('.mode-card').forEach((card) => {
         card.addEventListener('click', () => {
           const fullMode = `${selectedEra}_${card.dataset.mode}`;
-          saveLocal();
-          state = loadRaceState(fullMode);
-          photoCache.clear();
-          sceneryCache.clear();
+          if (!MODES[fullMode]) return;
+          saveLocal({ silent: true });
+          const nextState = loadRaceState(fullMode);
+          state = nextState;
+          memoryStateByMode.set(fullMode, cloneStateForStorage(nextState));
           scrollSquare = 0;
           selectedRiderId = 1;
-          saveLocal();
+          try { localStorage.setItem(ACTIVE_MODE_KEY, state.mode); } catch (_) {}
           syncAllUI();
           drawAll();
           document.getElementById('menuModal').classList.add('hidden');
@@ -1413,7 +1487,6 @@
         const r = state.riders.find((x) => x.id === editingRiderId);
         if (!r) return;
         r.photo = await compressImage(file, 128, 128, 0.78);
-        photoCache.clear();
         saveLocal();
         drawAll();
         showToast('Foto actualizada');
@@ -1423,7 +1496,6 @@
         const r = state.riders.find((x) => x.id === editingRiderId);
         if (!r) return;
         r.photo = null;
-        photoCache.clear();
         saveLocal();
         drawAll();
       });
@@ -1437,13 +1509,15 @@
 
       async function handleTexUpload(file, slot) {
         if (!file) return;
-        const dataUrl = await compressImage(file, 1024, 1024, 0.9);
+        const dataUrl = await compressImage(file, 512, 512, 0.72);
         state.scenery[activeSegmentIdx][slot] = dataUrl;
-        sceneryCache.clear();
+        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_l`);
+        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_r`);
+        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_ri`);
         saveLocal();
         syncSceneryUI();
         drawAll();
-        showToast('Textura actualizada');
+        showToast(`Textura guardada en ${MODES[state.mode].name}`);
       }
 
       document.getElementById('inputTexLeft').addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'left'); e.target.value = ''; });
@@ -1452,23 +1526,23 @@
 
       document.getElementById('btnResetSegment').addEventListener('click', () => {
         state.scenery[activeSegmentIdx] = { left: null, road: null, right: null };
-        sceneryCache.clear();
         saveLocal();
         syncSceneryUI();
         drawAll();
       });
       document.getElementById('btnResetAllScenery').addEventListener('click', () => {
         state.scenery = [{ left: null, road: null, right: null }, { left: null, road: null, right: null }, { left: null, road: null, right: null }];
-        sceneryCache.clear();
         saveLocal();
         syncSceneryUI();
         drawAll();
       });
 
       document.getElementById('btnExportJson').addEventListener('click', () => {
-        saveLocal();
+        saveLocal({ silent: true });
         const dump = {};
-        Object.keys(MODES).forEach((m) => { dump[m] = loadRaceState(m); });
+        Object.keys(MODES).forEach((m) => {
+          dump[m] = m === state.mode ? cloneStateForStorage(state) : loadRaceState(m);
+        });
         const blob = new Blob([JSON.stringify(dump)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1476,6 +1550,7 @@
         a.download = 'chapas_ciclistas_respaldo.json';
         a.click();
         URL.revokeObjectURL(url);
+        showToast('Respaldo .json guardado (con chapas y fotos)');
       });
       document.getElementById('inputImportJson').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
@@ -1484,15 +1559,41 @@
         reader.onload = () => {
           try {
             const dump = JSON.parse(reader.result);
+            let restoredCount = 0;
+            let diskQuotaHit = false;
             Object.keys(MODES).forEach((m) => {
-              if (dump[m]) localStorage.setItem(getStorageKey(m), JSON.stringify(dump[m]));
+              if (!dump[m]) return;
+              const normalized = normalizeRaceState(m, dump[m]);
+              memoryStateByMode.set(m, cloneStateForStorage(normalized));
+              restoredCount += 1;
+              try {
+                localStorage.setItem(getStorageKey(m), JSON.stringify(normalized));
+              } catch (_) {
+                diskQuotaHit = true;
+                try {
+                  const lite = cloneStateForStorage(normalized);
+                  lite.scenery = [
+                    { left: null, road: null, right: null },
+                    { left: null, road: null, right: null },
+                    { left: null, road: null, right: null }
+                  ];
+                  localStorage.setItem(getStorageKey(m), JSON.stringify(lite));
+                } catch (_) {}
+              }
             });
+            if (restoredCount === 0) {
+              showToast('El .json no contiene modos de carrera válidos');
+              return;
+            }
             state = loadRaceState(state.mode);
-            photoCache.clear();
-            sceneryCache.clear();
+            memoryStateByMode.set(state.mode, cloneStateForStorage(state));
             syncAllUI();
             drawAll();
-            showToast('Respaldo .json cargado');
+            showToast(
+              diskQuotaHit
+                ? 'Respaldo cargado en memoria (límite de disco alcanzado)'
+                : 'Respaldo .json cargado con chapas y fotos'
+            );
           } catch (_) {
             showToast('Archivo .json no válido');
           }
@@ -1516,7 +1617,10 @@
 
       window.__chapasApplyOnlineState = function(remote) {
         if (!remote || !Array.isArray(remote.riders)) return;
-        if (remote.mode && MODES[remote.mode] && remote.mode !== state.mode) state = loadRaceState(remote.mode);
+        if (remote.mode && MODES[remote.mode] && remote.mode !== state.mode) {
+          saveLocal({ silent: true });
+          state = loadRaceState(remote.mode);
+        }
         state.stageNumber = remote.stageNumber || state.stageNumber;
         state.diceValue = remote.diceValue || state.diceValue;
         if (Array.isArray(remote.diceHistory)) state.diceHistory = remote.diceHistory;
@@ -1532,6 +1636,7 @@
             local.lane = typeof rr.lane === 'number' ? rr.lane : local.lane;
           }
         });
+        saveLocal({ silent: true });
         syncAllUI();
         drawAll();
       };
@@ -1601,10 +1706,30 @@
       const code = inputRoom.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
       if (!code) { statusMsg.textContent = 'Escribe un código de sala válido.'; return; }
       let cfg = null;
-      if (typeof __firebase_config !== 'undefined') cfg = JSON.parse(__firebase_config);
-      else {
-        try { cfg = JSON.parse(inputCfg.value.trim()); }
-        catch (_) { statusMsg.textContent = 'Pega una configuración JSON válida.'; return; }
+      if (typeof __firebase_config !== 'undefined') {
+        cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+      } else {
+        const rawCfg = inputCfg.value.trim();
+        if (!rawCfg) {
+          statusMsg.textContent = 'Pega tu configuración de Firebase (JSON o bloque firebaseConfig).';
+          return;
+        }
+        const cleaned = rawCfg
+          .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/i, '')
+          .replace(/;\s*$/, '')
+          .replace(/([{,]\s*)([a-zA-Z0-9_-]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*([}\]])/g, '$1');
+        try {
+          cfg = JSON.parse(cleaned);
+        } catch (_) {
+          statusMsg.textContent = 'Configuración no válida. Revisa las comillas y llaves del JSON.';
+          return;
+        }
+      }
+      if (!cfg || typeof cfg !== 'object' || !cfg.apiKey || !cfg.projectId) {
+        statusMsg.textContent = 'El JSON debe incluir al menos "apiKey" y "projectId".';
+        return;
       }
       localStorage.setItem(ROOM_KEY, code);
       if (inputCfg.value.trim()) localStorage.setItem(CFG_KEY, inputCfg.value.trim());
@@ -1626,13 +1751,14 @@
           finally { applyingRemote = false; }
         }, (err) => {
           console.error('Error en escucha de sala:', err);
-          statusMsg.textContent = 'Error de conexión con la sala.';
+          statusMsg.textContent = `Error de conexión (${err?.code || 'firestore'}).`;
         });
         badge.textContent = code;
         statusMsg.textContent = `Conectado a sala: ${code}`;
       } catch (err) {
         console.error(err);
-        statusMsg.textContent = 'No se pudo conectar. Revisa la configuración.';
+        const codeErr = err?.code ? ` (${err.code})` : '';
+        statusMsg.textContent = `No se pudo conectar${codeErr}. Revisa la configuración.`;
       }
     }
 
