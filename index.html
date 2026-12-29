@@ -303,7 +303,8 @@
       <p id="giveRollInfo" class="text-[11px] text-slate-300 leading-snug"></p>
       <div>
         <label class="block text-[11px] text-slate-400 mb-1">Puntos a ceder al líder (del dado actual)</label>
-        <input id="inputGiveAmount" type="number" min="1" max="6" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        <input id="inputGiveAmount" type="number" min="0" max="6" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        <div id="giveRollPreview" class="text-[10px] text-emerald-300 mt-1"></div>
       </div>
       <button id="btnConfirmGiveRoll" type="button" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Repartir y mover ambos</button>
     </div>
@@ -357,8 +358,7 @@
       const TOTAL_SQUARES = 100;
       const EXTRA_SQUARES = 6;
       const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES; // 106
-      const VISUAL_LANE_SLOTS = 4; // Ancho visual de carretera = 4 carriles
-      const PLAYABLE_LANES = 3;    // 3 filas centradas dentro del ancho de 4
+      const PLAYABLE_LANES = 3; // 3 filas centradas en los carriles centrales (1, 2, 3) de 5
       const NUM_RIDERS = 18;
       const DEFAULT_MAILLOT = '#565758'; // RGB(86, 87, 88)
       const STORAGE_PREFIX = 'chapas_v5_100_';
@@ -464,7 +464,7 @@
             { left: null, road: null, right: null },
             { left: null, road: null, right: null }
           ],
-          gcTimes: {} // { riderId: totalSeconds }
+          gcTimes: {}
         };
       }
 
@@ -486,6 +486,7 @@
               parsed.riders.forEach((r, idx) => {
                 if (!r.team) r.team = `Equipo ${Math.floor(idx / 2) + 1}`;
                 if (!r.role) r.role = idx % 2 === 0 ? 'lider' : 'gregario';
+                r.lane = Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(r.lane) || 0));
               });
               return parsed;
             }
@@ -510,12 +511,16 @@
       function getGeometry() {
         const w = roadCanvas.clientWidth || 600;
         const h = roadCanvas.clientHeight || 600;
-        const roadW = Math.min(w * 0.78, 520);
+        const roadW = Math.min(w * 0.84, 560);
         const roadLeft = (w - roadW) / 2;
         const roadRight = roadLeft + roadW;
-        const visualLaneW = roadW / VISUAL_LANE_SLOTS;
-        const playableStart = roadLeft + (roadW - visualLaneW * PLAYABLE_LANES) / 2;
-        const radius = Math.max(14, Math.min(26, visualLaneW * 0.36, sqHeight * 0.38));
+        // 5 carriles virtuales en el ancho de la carretera: los 2 extremos quedan libres
+        // y las 3 columnas jugables ocupan los carriles centrales (1, 2, 3)
+        const totalVirtualLanes = 5;
+        const lanePitch = roadW / totalVirtualLanes;
+        const visualLaneW = lanePitch;
+        const playableStart = roadLeft + lanePitch;
+        const radius = Math.max(20, Math.min(38, lanePitch * 0.46, sqHeight * 0.48));
         return { w, h, roadW, roadLeft, roadRight, visualLaneW, playableStart, radius };
       }
 
@@ -552,8 +557,6 @@
         if (!img || !img.complete || img.naturalWidth === 0 || w <= 0 || h <= 0) return;
         const aspect = img.naturalHeight / img.naturalWidth;
         const tileH = Math.max(24, w * aspect);
-        // Anclar el inicio del mosaico al borde inferior real del tramo (en coordenadas del mundo)
-        // para que la textura NO resbale al hacer scroll ni en las juntas 10-11 y 80-81
         const baseBottom = typeof anchorBottomY === 'number' ? anchorBottomY : (y + h);
         const offsetFromBottom = (baseBottom - y) % tileH;
         const firstY = y - (tileH - offsetFromBottom);
@@ -606,7 +609,6 @@
           }
         });
 
-        // Líneas de casilla y etiquetas
         const startSq = Math.max(0, Math.floor(screenToSquare(h) - 1));
         const endSq = Math.min(MAX_SQUARE, Math.ceil(screenToSquare(0) + 1));
 
@@ -641,7 +643,6 @@
           }
         }
 
-        // Línea vertical discontinua única en el centro de la carretera (fija en el mundo y acotada a la etapa)
         const centerX = roadLeft + roadW / 2;
         const dashLen = Math.max(12, sqHeight * 0.45);
         const gapLen = Math.max(10, sqHeight * 0.55);
@@ -665,7 +666,6 @@
           roadCtx.restore();
         }
 
-        // Etiquetas de inicio de tramo
         SEGMENTS.forEach((seg) => {
           const y = squareToScreenY(seg.start);
           if (y < -20 || y > h + 20) return;
@@ -682,41 +682,65 @@
         const sorted = [...state.riders].sort((a, b) => a.square - b.square || a.lane - b.lane);
         sorted.forEach((r) => {
           const x = laneToScreenX(r.lane, g);
-          const y = squareToScreenY(r.square);
-          if (y < -g.radius * 2 || y > g.h + g.radius * 2) return;
+          const baseY = squareToScreenY(r.square);
+          if (baseY < -g.radius * 2 || baseY > g.h + g.radius * 2) return;
 
           const isSel = r.id === selectedRiderId;
+          // Pequeño levantamiento óptico al seleccionar para dar profundidad sin añadir aros
+          const y = isSel ? baseY - 1.5 : baseY;
           roadCtx.save();
 
-          // Sombra
+          // Sombra de contacto pegada a la chapa (más densa en la seleccionada)
           roadCtx.beginPath();
-          roadCtx.arc(x, y + 3, g.radius, 0, Math.PI * 2);
-          roadCtx.fillStyle = 'rgba(0,0,0,0.4)';
+          roadCtx.arc(x, baseY + (isSel ? 2.4 : 1.4), g.radius * (isSel ? 1.01 : 0.99), 0, Math.PI * 2);
+          roadCtx.fillStyle = isSel ? 'rgba(0,0,0,0.68)' : 'rgba(0,0,0,0.5)';
           roadCtx.fill();
 
-          // Cuerpo de la chapa
+          const rimOuterR = g.radius;
+          const rimInnerR = g.radius * 0.86;
+          const notches = 28;
           roadCtx.beginPath();
-          roadCtx.arc(x, y, g.radius, 0, Math.PI * 2);
+          for (let i = 0; i < notches * 2; i++) {
+            const angle = (i * Math.PI) / notches;
+            const rad = i % 2 === 0 ? rimOuterR : rimInnerR;
+            const px = x + Math.cos(angle) * rad;
+            const py = y + Math.sin(angle) * rad;
+            if (i === 0) roadCtx.moveTo(px, py);
+            else roadCtx.lineTo(px, py);
+          }
+          roadCtx.closePath();
+          roadCtx.fillStyle = 'rgb(86, 87, 88)';
+          roadCtx.fill();
+          roadCtx.lineWidth = 1;
+          roadCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+          roadCtx.stroke();
+
+          const innerR = g.radius * 0.89;
+          roadCtx.beginPath();
+          roadCtx.arc(x, y, innerR, 0, Math.PI * 2);
           roadCtx.fillStyle = r.color || DEFAULT_MAILLOT;
           roadCtx.fill();
 
-          // Foto circular si existe
           if (r.photo) {
             const img = getCachedImage(photoCache, `r_${r.id}`, r.photo);
             if (img && img.complete && img.naturalWidth > 0) {
               roadCtx.save();
               roadCtx.beginPath();
-              roadCtx.arc(x, y, g.radius - 3, 0, Math.PI * 2);
+              roadCtx.arc(x, y, innerR, 0, Math.PI * 2);
               roadCtx.clip();
-              roadCtx.drawImage(img, x - g.radius, y - g.radius, g.radius * 2, g.radius * 2);
+              roadCtx.drawImage(img, x - innerR, y - innerR, innerR * 2, innerR * 2);
               roadCtx.restore();
             }
           }
 
-          // Borde
-          roadCtx.lineWidth = isSel ? 3.5 : 2;
-          roadCtx.strokeStyle = isSel ? '#fbbf24' : '#ffffff';
-          roadCtx.stroke();
+          const sheen = roadCtx.createLinearGradient(x, y - innerR, x, y + innerR);
+          sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+          sheen.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+          sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+          roadCtx.beginPath();
+          roadCtx.arc(x, y, innerR, 0, Math.PI * 2);
+          roadCtx.fillStyle = sheen;
+          roadCtx.fill();
 
           roadCtx.restore();
         });
@@ -740,12 +764,10 @@
           minimapCtx.fillRect(0, y1, w, y2 - y1);
         });
 
-        // Línea de Meta
         const metaY = h - (TOTAL_SQUARES / MAX_SQUARE) * h;
         minimapCtx.fillStyle = '#fbbf24';
         minimapCtx.fillRect(0, metaY - 1, w, 2);
 
-        // Ciclistas
         state.riders.forEach((r) => {
           const rx = ((r.lane + 0.5) / PLAYABLE_LANES) * w;
           const ry = h - (r.square / MAX_SQUARE) * h;
@@ -771,7 +793,6 @@
           roadCanvas.height = Math.round(h * dpr);
         }
         roadCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        // Acotar el scroll para evitar márgenes negros arriba y abajo
         const visibleSquares = h / sqHeight;
         const minScroll = 0;
         const maxScroll = Math.max(0, MAX_SQUARE - visibleSquares + 1.5);
@@ -793,15 +814,9 @@
         sorted.forEach((rider, idx) => {
           if (idx > 0) {
             const gap = prevSq - rider.square;
-            if (gap > 1) {
-              currentGroupTime += gap;
-            }
+            if (gap > 1) currentGroupTime += gap;
           }
-          results.push({
-            pos: idx + 1,
-            rider,
-            timeLost: currentGroupTime
-          });
+          results.push({ pos: idx + 1, rider, timeLost: currentGroupTime });
           prevSq = rider.square;
         });
         return results;
@@ -813,8 +828,7 @@
         container.innerHTML = '';
 
         if (standingsView === 'stage') {
-          const rows = computeStageClassification();
-          rows.forEach((row) => {
+          computeStageClassification().forEach((row) => {
             const el = document.createElement('div');
             el.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px]';
             el.innerHTML = `
@@ -940,14 +954,11 @@
         return state.riders.some((r) => r.id !== excludeId && r.square === sq && r.lane === lane);
       }
 
-      // Busca hueco de izquierda a derecha (0, 1, 2). Si la casilla destino está llena, retrocede detrás.
       function findBestSlotLeftToRight(targetSq, excludeId) {
         let sq = Math.min(MAX_SQUARE, Math.max(0, targetSq));
         while (sq >= 0) {
           for (let lane = 0; lane < PLAYABLE_LANES; lane++) {
-            if (!isOccupied(sq, lane, excludeId)) {
-              return { square: sq, lane };
-            }
+            if (!isOccupied(sq, lane, excludeId)) return { square: sq, lane };
           }
           sq -= 1;
         }
@@ -962,7 +973,6 @@
         const dest = findBestSlotLeftToRight(targetSq, rider.id);
         const finalSteps = dest.square - rider.square;
 
-        // Si todas las casillas por delante están llenas y no puede avanzar
         if (finalSteps <= 0) {
           rider.lane = dest.lane;
           isAnimatingMove = false;
@@ -986,10 +996,7 @@
           }
           currentSq += 1;
           rider.square = currentSq;
-          // Durante la animación mostramos el carril destino solo al aterrizar en la casilla final
-          if (currentSq === dest.square) {
-            rider.lane = dest.lane;
-          }
+          if (currentSq === dest.square) rider.lane = dest.lane;
           const y = squareToScreenY(rider.square);
           if (y < 90 || y > roadCanvas.clientHeight - 90) {
             scrollSquare = Math.max(0, rider.square - 4);
@@ -1016,48 +1023,53 @@
 
         if (autoMove) {
           const rider = state.riders.find((r) => r.id === selectedRiderId);
-          if (rider) {
-            animateMoveRider(rider, val);
-          }
+          if (rider) animateMoveRider(rider, val);
         }
       }
 
-      document.getElementById('btnRollDice').addEventListener('click', () => {
-        rollDice(document.getElementById('chkAutoMove').checked);
-      });
+      document.getElementById('btnRollDice').addEventListener('click', () => rollDice(document.getElementById('chkAutoMove').checked));
       document.getElementById('btnRollOnly').addEventListener('click', () => rollDice(false));
 
-      // Ceder tirada (Gregario -> Líder en contacto <= 1 casilla)
       const giveModal = document.getElementById('giveRollModal');
+      const giveAmountInput = document.getElementById('inputGiveAmount');
+
+      function getTeamLeaderForGregario(greg) {
+        if (!greg || greg.role !== 'gregario') return null;
+        return state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id) || null;
+      }
+
+      function updateGiveRollPreview() {
+        const greg = state.riders.find((r) => r.id === selectedRiderId);
+        const leader = getTeamLeaderForGregario(greg);
+        if (!greg || !leader) return;
+        const maxGive = Math.max(0, state.diceValue);
+        const give = Math.max(0, Math.min(maxGive, Number(giveAmountInput.value) || 0));
+        const keep = maxGive - give;
+        document.getElementById('giveRollPreview').textContent =
+          `Reparto: ${leader.name} +${give} casillas · ${greg.name} +${keep} casillas`;
+      }
+
+      giveAmountInput.addEventListener('input', updateGiveRollPreview);
       document.getElementById('btnCloseGiveRoll').addEventListener('click', () => giveModal.classList.add('hidden'));
       document.getElementById('btnOpenGiveRoll').addEventListener('click', () => {
         const greg = state.riders.find((r) => r.id === selectedRiderId);
-        if (!greg || greg.role !== 'gregario') {
-          showToast('Selecciona un gregario para ceder su tirada');
-          return;
-        }
-        const leader = state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id);
-        if (!leader) {
-          showToast('Este equipo no tiene un líder asignado');
-          return;
-        }
-        if (Math.abs(leader.square - greg.square) > 1) {
-          showToast('El gregario debe estar en contacto con su líder (0 o 1 casilla)');
-          return;
-        }
-        const maxGive = Math.max(1, state.diceValue);
-        const inp = document.getElementById('inputGiveAmount');
-        inp.max = String(maxGive);
-        inp.value = String(Math.max(1, Math.floor(maxGive / 2)));
+        if (!greg || greg.role !== 'gregario') return showToast('Selecciona un gregario para ceder su tirada');
+        const leader = getTeamLeaderForGregario(greg);
+        if (!leader) return showToast('Este equipo no tiene un líder asignado');
+        if (Math.abs(leader.square - greg.square) > 1) return showToast('El gregario debe estar en contacto con su líder (0 o 1 casilla)');
+        const maxGive = Math.max(0, state.diceValue);
+        giveAmountInput.max = String(maxGive);
+        giveAmountInput.value = String(Math.floor(maxGive / 2));
         document.getElementById('giveRollInfo').textContent = `${greg.name} cede parte de su dado (${state.diceValue}) a ${leader.name} (${greg.team}).`;
+        updateGiveRollPreview();
         giveModal.classList.remove('hidden');
       });
 
       document.getElementById('btnConfirmGiveRoll').addEventListener('click', () => {
         const greg = state.riders.find((r) => r.id === selectedRiderId);
-        const leader = greg && state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id);
+        const leader = getTeamLeaderForGregario(greg);
         if (!greg || !leader) return;
-        const give = Math.max(0, Math.min(state.diceValue, Number(document.getElementById('inputGiveAmount').value) || 0));
+        const give = Math.max(0, Math.min(state.diceValue, Number(giveAmountInput.value) || 0));
         const keep = state.diceValue - give;
         const lDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, leader.square + give), leader.id);
         leader.square = lDest.square;
@@ -1072,21 +1084,16 @@
         showToast(`${leader.name} +${give} · ${greg.name} +${keep}`);
       });
 
-      // Tirada grupal: cada bloque (separado por >= 2 casillas) tira su propio dado
       function getGroupsByGap() {
         const sorted = [...state.riders].sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
         const groups = [];
         sorted.forEach((r) => {
-          if (groups.length === 0) {
-            groups.push([r]);
-          } else {
+          if (groups.length === 0) groups.push([r]);
+          else {
             const lastGroup = groups[groups.length - 1];
             const minSqInGroup = lastGroup[lastGroup.length - 1].square;
-            if (minSqInGroup - r.square >= 2) {
-              groups.push([r]);
-            } else {
-              lastGroup.push(r);
-            }
+            if (minSqInGroup - r.square >= 2) groups.push([r]);
+            else lastGroup.push(r);
           }
         });
         return groups;
@@ -1099,11 +1106,9 @@
         groups.forEach((group, gIdx) => {
           const val = Math.floor(Math.random() * 6) + 1;
           rolls.push(`G${gIdx + 1}:${val}`);
-          // Mover del más adelantado al más atrasado dentro del bloque
           group.sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
           group.forEach((r) => {
-            const targetSq = Math.min(MAX_SQUARE, r.square + val);
-            const dest = findBestSlotLeftToRight(targetSq, r.id);
+            const dest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, r.square + val), r.id);
             r.square = dest.square;
             r.lane = dest.lane;
           });
@@ -1198,8 +1203,7 @@
           r.lane = screenToLane(pos.x, g);
           drawAll();
         } else if (isPanning) {
-          const dy = pos.y - panStartY;
-          scrollSquare = panStartScrollSq + dy / sqHeight;
+          scrollSquare = panStartScrollSq + (pos.y - panStartY) / sqHeight;
           drawAll();
         }
       });
@@ -1220,8 +1224,7 @@
       }, { passive: false });
 
       roadCanvas.addEventListener('dblclick', (e) => {
-        const pos = getPointerPos(e);
-        const hit = hitTestRider(pos.x, pos.y);
+        const hit = hitTestRider(...Object.values(getPointerPos(e)));
         if (hit) openEditModal(hit.id);
       });
 
@@ -1233,6 +1236,16 @@
       });
 
       // ==================== EVENTOS UI ====================
+      document.getElementById('btnGoStart').addEventListener('click', () => { scrollSquare = 0; drawAll(); });
+      document.getElementById('btnGoPeloton').addEventListener('click', () => {
+        const avg = state.riders.reduce((a, r) => a + r.square, 0) / state.riders.length;
+        scrollSquare = Math.max(0, avg - 4);
+        drawAll();
+      });
+      document.getElementById('btnGoFinish').addEventListener('click', () => { scrollSquare = Math.max(0, TOTAL_SQUARES - 6); drawAll(); });
+      document.getElementById('btnZoomIn').addEventListener('click', () => { sqHeight = Math.min(110, sqHeight + 8); drawAll(); });
+      document.getElementById('btnZoomOut').addEventListener('click', () => { sqHeight = Math.max(44, sqHeight - 8); drawAll(); });
+
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -1259,8 +1272,7 @@
       });
 
       document.getElementById('btnFinishAndSaveStage').addEventListener('click', () => {
-        const stageRes = computeStageClassification();
-        stageRes.forEach((row) => {
+        computeStageClassification().forEach((row) => {
           state.gcTimes[row.rider.id] = (state.gcTimes[row.rider.id] || 0) + row.timeLost;
         });
         state.stageNumber += 1;
@@ -1284,38 +1296,21 @@
         showToast('Clasificación General reiniciada');
       });
 
-      // Exportar / Copiar clasificación para Google Hojas
       function buildStandingsRowsForExport() {
         if (standingsView === 'stage') {
           const rows = computeStageClassification();
           return {
             title: `${MODES[state.mode].name}_Etapa_${state.stageNumber}`,
             headers: ['Posición', 'Ciclista', 'Equipo', 'Rol', 'Casilla', 'Tiempo'],
-            data: rows.map((row) => [
-              row.pos,
-              row.rider.name,
-              row.rider.team || '',
-              row.rider.role === 'lider' ? 'Líder' : 'Gregario',
-              row.rider.square,
-              formatTime(row.timeLost)
-            ])
+            data: rows.map((row) => [row.pos, row.rider.name, row.rider.team || '', row.rider.role === 'lider' ? 'Líder' : 'Gregario', row.rider.square, formatTime(row.timeLost)])
           };
         }
-        const rows = [...state.riders]
-          .map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 }))
-          .sort((a, b) => a.total - b.total);
+        const rows = [...state.riders].map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 })).sort((a, b) => a.total - b.total);
         const leader = rows.length ? rows[0].total : 0;
         return {
           title: `${MODES[state.mode].name}_General_Etapa_${state.stageNumber}`,
           headers: ['Posición', 'Ciclista', 'Equipo', 'Rol', 'Tiempo Total', 'Diferencia'],
-          data: rows.map((row, idx) => [
-            idx + 1,
-            row.rider.name,
-            row.rider.team || '',
-            row.rider.role === 'lider' ? 'Líder' : 'Gregario',
-            formatTotalTime(row.total),
-            idx === 0 ? 'm.t.' : formatTime(row.total - leader)
-          ])
+          data: rows.map((row, idx) => [idx + 1, row.rider.name, row.rider.team || '', row.rider.role === 'lider' ? 'Líder' : 'Gregario', formatTotalTime(row.total), idx === 0 ? 'm.t.' : formatTime(row.total - leader)])
         };
       }
 
@@ -1356,7 +1351,6 @@
         showToast('Ciclistas colocados en la salida');
       });
 
-      // Portada y Menú de pruebas (Retro 80's / Actual)
       document.getElementById('btnStartFromCover').addEventListener('click', () => {
         document.getElementById('coverScreen').classList.add('hidden');
         document.getElementById('menuModal').classList.remove('hidden');
@@ -1390,7 +1384,6 @@
         });
       });
 
-      // Editor de ciclista
       function openEditModal(id) {
         const r = state.riders.find((x) => x.id === id);
         if (!r) return;
@@ -1435,7 +1428,6 @@
         drawAll();
       });
 
-      // Escenario (3 tramos)
       document.querySelectorAll('.seg-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeSegmentIdx = Number(btn.dataset.seg);
@@ -1473,7 +1465,6 @@
         drawAll();
       });
 
-      // Exportar / Importar JSON
       document.getElementById('btnExportJson').addEventListener('click', () => {
         saveLocal();
         const dump = {};
@@ -1512,25 +1503,20 @@
 
       window.addEventListener('resize', drawAll);
 
-      // ==================== ARRANQUE ====================
       const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'actual_tour';
       state = loadRaceState(initialMode);
       syncAllUI();
       drawAll();
 
-      // Panel plegable en móvil
       const sideDrawer = document.getElementById('sideDrawer');
       document.getElementById('btnToggleDrawer').addEventListener('click', () => {
         sideDrawer.classList.toggle('hidden');
         drawAll();
       });
 
-      // Puente para recibir actualizaciones en tiempo real desde la sala online
       window.__chapasApplyOnlineState = function(remote) {
         if (!remote || !Array.isArray(remote.riders)) return;
-        if (remote.mode && MODES[remote.mode] && remote.mode !== state.mode) {
-          state = loadRaceState(remote.mode);
-        }
+        if (remote.mode && MODES[remote.mode] && remote.mode !== state.mode) state = loadRaceState(remote.mode);
         state.stageNumber = remote.stageNumber || state.stageNumber;
         state.diceValue = remote.diceValue || state.diceValue;
         if (Array.isArray(remote.diceHistory)) state.diceHistory = remote.diceHistory;
@@ -1552,7 +1538,6 @@
     });
   </script>
 
-  <!-- Módulo de sincronización online en tiempo real (GitHub Pages / Móvil) -->
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -1614,20 +1599,12 @@
 
     async function connectRoom() {
       const code = inputRoom.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      if (!code) {
-        statusMsg.textContent = 'Escribe un código de sala válido.';
-        return;
-      }
+      if (!code) { statusMsg.textContent = 'Escribe un código de sala válido.'; return; }
       let cfg = null;
-      if (typeof __firebase_config !== 'undefined') {
-        cfg = JSON.parse(__firebase_config);
-      } else {
-        try {
-          cfg = JSON.parse(inputCfg.value.trim());
-        } catch (_) {
-          statusMsg.textContent = 'Pega una configuración JSON válida.';
-          return;
-        }
+      if (typeof __firebase_config !== 'undefined') cfg = JSON.parse(__firebase_config);
+      else {
+        try { cfg = JSON.parse(inputCfg.value.trim()); }
+        catch (_) { statusMsg.textContent = 'Pega una configuración JSON válida.'; return; }
       }
       localStorage.setItem(ROOM_KEY, code);
       if (inputCfg.value.trim()) localStorage.setItem(CFG_KEY, inputCfg.value.trim());
@@ -1637,24 +1614,16 @@
         const app = getApps().length ? getApps()[0] : initializeApp(cfg);
         auth = getAuth(app);
         db = getFirestore(app);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+        else await signInAnonymously(auth);
         if (unsub) unsub();
         currentRoom = code;
         const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoom}`);
         unsub = onSnapshot(ref, (snap) => {
           if (!snap.exists()) return;
           applyingRemote = true;
-          try {
-            if (typeof window.__chapasApplyOnlineState === 'function') {
-              window.__chapasApplyOnlineState(snap.data());
-            }
-          } finally {
-            applyingRemote = false;
-          }
+          try { if (typeof window.__chapasApplyOnlineState === 'function') window.__chapasApplyOnlineState(snap.data()); }
+          finally { applyingRemote = false; }
         }, (err) => {
           console.error('Error en escucha de sala:', err);
           statusMsg.textContent = 'Error de conexión con la sala.';
