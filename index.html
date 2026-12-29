@@ -31,7 +31,7 @@
     <div class="flex items-center gap-2 min-w-0">
       <button id="btnOpenMenu" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
         <span class="text-base">🚴</span>
-        <span id="headerModeName" class="font-display text-sm uppercase tracking-wider text-amber-400">Tour</span>
+        <span id="headerModeName" class="font-display text-sm uppercase tracking-wider text-amber-400">Actual · Tour</span>
       </button>
       <span class="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
         100 + 6 casillas · 3 filas centradas
@@ -95,6 +95,9 @@
         </div>
         <button id="btnGroupRoll" type="button" class="w-full py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-[10px] font-bold transition">
           👥 Tirada grupal
+        </button>
+        <button id="btnOpenGiveRoll" type="button" class="w-full py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 text-[10px] font-bold transition">
+          🤝 Ceder tirada
         </button>
         <div id="diceHistoryBar" class="flex items-center gap-1 max-w-[122px] overflow-x-auto text-[10px] text-slate-400"></div>
       </div>
@@ -193,10 +196,10 @@
         <div class="pt-2 border-t border-slate-800 space-y-1.5">
           <div class="text-[11px] font-semibold text-slate-300">Respaldo completo (.json)</div>
           <div class="grid grid-cols-2 gap-1.5">
-            <button id="btnExportJson" type="button" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-[10px] font-bold">Exportar .json</button>
+            <button id="btnExportJson" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold">Guardar (.json)</button>
             <label class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold text-center cursor-pointer">
-              Importar .json
-              <input id="inputImportJson" type="file" accept="application/json" class="hidden" />
+              Cargar (.json)
+              <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
             </label>
           </div>
         </div>
@@ -204,47 +207,70 @@
     </aside>
   </div>
 
-  <!-- Modal Sala Online / Multijugador (GitHub Pages) -->
+  <!-- Modal Online (Solo / Sala en tiempo real) -->
   <div id="onlineModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3.5">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3">
       <div class="flex items-center justify-between">
-        <h3 class="font-display text-xl font-bold uppercase text-emerald-400">Modo Solo / Sala Online</h3>
+        <h3 class="font-display text-xl font-bold uppercase text-emerald-400">Modo Online / Sala</h3>
         <button id="btnCloseOnlineModal" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
       </div>
-      <p class="text-[11px] text-slate-400 leading-snug">
-        En <b>Solo</b> todo se guarda en este dispositivo. En <b>Sala Online</b> puedes compartir un código de sala (por ejemplo <code>HERMANOS-2026</code>) para jugar o seguir la carrera en directo desde otro PC o móvil.
-      </p>
       <div class="grid grid-cols-2 gap-2">
-        <button id="btnModeSolo" type="button" class="py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">Solo (Local)</button>
-        <button id="btnModeRoom" type="button" class="py-2 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 font-bold text-xs">Sala Online</button>
+        <button id="btnModeSolo" type="button" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">Solo (Local)</button>
+        <button id="btnModeRoom" type="button" class="py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-200 text-xs font-bold">Sala Online</button>
       </div>
-      <div class="space-y-2">
-        <div>
-          <label class="block text-[11px] text-slate-400 mb-1">Código de sala</label>
-          <input id="inputRoomCode" type="text" maxlength="24" placeholder="HERMANOS-2026" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase" />
-        </div>
-        <div>
-          <label class="block text-[11px] text-slate-400 mb-1">Configuración de sincronización (JSON, solo se pega 1 vez)</label>
-          <textarea id="inputFirebaseConfig" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200"></textarea>
-        </div>
-        <div id="onlineStatusMsg" class="text-[11px] text-emerald-300">Estado: Modo Solo (local)</div>
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Código de sala</label>
+        <input id="inputRoomCode" type="text" placeholder="EJ: TOUR-2026" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase" />
       </div>
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Configuración Firebase (JSON, opcional en GitHub Pages)</label>
+        <textarea id="inputFirebaseConfig" rows="3" placeholder='{"apiKey":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200"></textarea>
+      </div>
+      <p id="onlineStatusMsg" class="text-[11px] text-slate-300">Estado: Modo Solo (local)</p>
       <div class="grid grid-cols-2 gap-2">
-        <button id="btnConnectRoom" type="button" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Conectar sala</button>
-        <button id="btnDisconnectRoom" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/60 border border-slate-700 text-slate-200 font-semibold text-xs">Volver a Solo</button>
+        <button id="btnConnectRoom" type="button" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Conectar</button>
+        <button id="btnDisconnectRoom" type="button" class="py-2 rounded-xl bg-slate-800 hover:bg-rose-900/60 border border-slate-700 text-xs font-semibold">Desconectar</button>
       </div>
     </div>
   </div>
 
-  <!-- Menú principal de pruebas -->
+  <!-- Portada previa: CHAPAS -->
+  <div id="coverScreen" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(245,158,11,0.22),_rgba(15,23,42,0.96)_68%)]"></div>
+    <div class="relative z-10 flex flex-col items-center text-center max-w-md w-full gap-5">
+      <div class="w-40 h-40 rounded-full border-4 border-amber-400/80 bg-slate-900/90 shadow-2xl shadow-amber-500/20 flex items-center justify-center p-4">
+        <svg viewBox="0 0 120 120" class="w-full h-full">
+          <circle cx="60" cy="60" r="54" fill="#1e293b" stroke="#fbbf24" stroke-width="4" stroke-dasharray="10 6"/>
+          <circle cx="36" cy="78" r="18" fill="none" stroke="#f8fafc" stroke-width="4"/>
+          <circle cx="84" cy="78" r="18" fill="none" stroke="#f8fafc" stroke-width="4"/>
+          <path d="M36 78 L54 50 L76 50 L84 78 M54 50 L62 78 L36 78" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="64" cy="34" r="9" fill="#fbbf24"/>
+          <path d="M48 48 L64 42 L74 49" fill="none" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-display text-6xl sm:text-7xl font-bold uppercase tracking-widest text-amber-400 drop-shadow-lg">CHAPAS</h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1 tracking-wide uppercase">Ciclismo de tablero · Retro 80's &amp; Actual</p>
+      </div>
+      <button id="btnStartFromCover" type="button" class="px-10 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-display text-2xl font-bold uppercase tracking-wider shadow-xl shadow-amber-500/25 transition">
+        Jugar
+      </button>
+    </div>
+  </div>
+
+  <!-- Menú principal de pruebas (Retro 80's / Actual) -->
   <div id="menuModal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
       <div class="px-6 pt-5 pb-3 flex items-center justify-between border-b border-slate-800">
         <div>
           <h1 class="font-display text-2xl font-bold uppercase tracking-wide text-amber-400">Chapas Ciclistas 2D</h1>
-          <p class="text-xs text-slate-400">100 + 6 casillas · 3 filas centradas · 18 ciclistas por prueba</p>
+          <p class="text-xs text-slate-400">Elige época y competición · 18 ciclistas independientes</p>
         </div>
         <button id="btnCloseMenu" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+      <div class="px-5 pt-4 grid grid-cols-2 gap-2">
+        <button id="btnEraActual" type="button" class="era-btn py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider">Actual</button>
+        <button id="btnEraRetro" type="button" class="era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider">Retro (80's)</button>
       </div>
       <div class="p-5 grid grid-cols-2 gap-3">
         <button data-mode="tour" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-400 text-left transition">
@@ -264,6 +290,22 @@
           <div class="text-[11px] text-slate-400 mt-0.5">18 corredores independientes</div>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Ceder Tirada (Gregario → Líder) -->
+  <div id="giveRollModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold uppercase text-emerald-400">Ceder tirada</h3>
+        <button id="btnCloseGiveRoll" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">✕</button>
+      </div>
+      <p id="giveRollInfo" class="text-[11px] text-slate-300 leading-snug"></p>
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Puntos a ceder al líder (del dado actual)</label>
+        <input id="inputGiveAmount" type="number" min="1" max="6" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+      </div>
+      <button id="btnConfirmGiveRoll" type="button" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Repartir y mover ambos</button>
     </div>
   </div>
 
@@ -323,17 +365,21 @@
       const ACTIVE_MODE_KEY = 'chapas_v5_active_mode';
 
       const MODES = {
-        tour: { id: 'tour', name: 'Tour' },
-        vuelta: { id: 'vuelta', name: 'Vuelta' },
-        giro: { id: 'giro', name: 'Giro' },
-        clasicas: { id: 'clasicas', name: 'Clásicas' }
+        actual_tour: { id: 'actual_tour', era: 'actual', name: 'Actual · Tour' },
+        actual_vuelta: { id: 'actual_vuelta', era: 'actual', name: 'Actual · Vuelta' },
+        actual_giro: { id: 'actual_giro', era: 'actual', name: 'Actual · Giro' },
+        actual_clasicas: { id: 'actual_clasicas', era: 'actual', name: 'Actual · Clásicas' },
+        retro_tour: { id: 'retro_tour', era: 'retro', name: "Retro 80's · Tour" },
+        retro_vuelta: { id: 'retro_vuelta', era: 'retro', name: "Retro 80's · Vuelta" },
+        retro_giro: { id: 'retro_giro', era: 'retro', name: "Retro 80's · Giro" },
+        retro_clasicas: { id: 'retro_clasicas', era: 'retro', name: "Retro 80's · Clásicas" }
       };
-
       const SEGMENTS = [
-        { id: 0, name: 'Llana', start: 0, end: 10, roadBg: '#4c4f54', leftBg: '#4d6b3c', rightBg: '#4d6b3c' },
-        { id: 1, name: 'Puerto', start: 10, end: 80, roadBg: '#45474b', leftBg: '#57534e', rightBg: '#57534e' },
-        { id: 2, name: 'Último km', start: 80, end: MAX_SQUARE, roadBg: '#3e4147', leftBg: '#334155', rightBg: '#334155' }
+        { id: 0, name: 'Llana', start: 0, end: 10, leftBg: '#1e3a2f', roadBg: '#374151', rightBg: '#1e3a2f' },
+        { id: 1, name: 'Puerto', start: 10, end: 80, leftBg: '#263322', roadBg: '#334155', rightBg: '#263322' },
+        { id: 2, name: 'Último km', start: 80, end: MAX_SQUARE, leftBg: '#1e293b', roadBg: '#3f3f46', rightBg: '#1e293b' }
       ];
+      let selectedEra = 'actual';
 
       // ==================== ESTADO ====================
       let state = null;
@@ -502,17 +548,23 @@
         return img;
       }
 
-      function drawTiledVerticalClipped(ctx, img, x, y, w, h) {
+      function drawTiledVerticalClipped(ctx, img, x, y, w, h, anchorBottomY) {
         if (!img || !img.complete || img.naturalWidth === 0 || w <= 0 || h <= 0) return;
-        const tileH = (w / img.naturalWidth) * img.naturalHeight;
-        if (tileH <= 0) return;
+        const aspect = img.naturalHeight / img.naturalWidth;
+        const tileH = Math.max(24, w * aspect);
+        // Anclar el inicio del mosaico al borde inferior real del tramo (en coordenadas del mundo)
+        // para que la textura NO resbale al hacer scroll ni en las juntas 10-11 y 80-81
+        const baseBottom = typeof anchorBottomY === 'number' ? anchorBottomY : (y + h);
+        const offsetFromBottom = (baseBottom - y) % tileH;
+        const firstY = y - (tileH - offsetFromBottom);
+
         ctx.save();
         ctx.beginPath();
         ctx.rect(x, y, w, h);
         ctx.clip();
-        const baseY = squareToScreenY(0);
-        const offset = ((y - baseY) % tileH + tileH) % tileH;
-        for (let ty = y - offset; ty < y + h; ty += tileH) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        for (let ty = firstY; ty < y + h; ty += tileH) {
           ctx.drawImage(img, x, ty, w, tileH);
         }
         ctx.restore();
@@ -521,6 +573,8 @@
       function drawRoad(g) {
         const { w, h, roadLeft, roadW, roadRight } = g;
         roadCtx.clearRect(0, 0, w, h);
+        roadCtx.imageSmoothingEnabled = true;
+        roadCtx.imageSmoothingQuality = 'high';
 
         SEGMENTS.forEach((seg) => {
           const yBottom = squareToScreenY(seg.start) + sqHeight * 0.5;
@@ -540,15 +594,15 @@
 
           if (tex.left) {
             const img = getCachedImage(sceneryCache, `seg${seg.id}_l`, tex.left);
-            drawTiledVerticalClipped(roadCtx, img, 0, clipTop, roadLeft, bandH);
+            drawTiledVerticalClipped(roadCtx, img, 0, clipTop, roadLeft, bandH, yBottom);
           }
           if (tex.road) {
             const img = getCachedImage(sceneryCache, `seg${seg.id}_r`, tex.road);
-            drawTiledVerticalClipped(roadCtx, img, roadLeft, clipTop, roadW, bandH);
+            drawTiledVerticalClipped(roadCtx, img, roadLeft, clipTop, roadW, bandH, yBottom);
           }
           if (tex.right) {
             const img = getCachedImage(sceneryCache, `seg${seg.id}_ri`, tex.right);
-            drawTiledVerticalClipped(roadCtx, img, roadRight, clipTop, w - roadRight, bandH);
+            drawTiledVerticalClipped(roadCtx, img, roadRight, clipTop, w - roadRight, bandH, yBottom);
           }
         });
 
@@ -584,31 +638,31 @@
             roadCtx.lineTo(roadRight, lineY);
             roadCtx.stroke();
             roadCtx.restore();
-          } else {
-            roadCtx.strokeStyle = 'rgba(255,255,255,0.22)';
-            roadCtx.lineWidth = 1;
-            roadCtx.beginPath();
-            roadCtx.moveTo(roadLeft, lineY);
-            roadCtx.lineTo(roadRight, lineY);
-            roadCtx.stroke();
           }
+        }
 
-          // Línea central discontinua
+        // Línea vertical discontinua única en el centro de la carretera (fija en el mundo y acotada a la etapa)
+        const centerX = roadLeft + roadW / 2;
+        const dashLen = Math.max(12, sqHeight * 0.45);
+        const gapLen = Math.max(10, sqHeight * 0.55);
+        const worldBottomY = squareToScreenY(0) + sqHeight * 0.5;
+        const worldTopY = squareToScreenY(MAX_SQUARE) - sqHeight * 0.5;
+        const stageTopY = Math.max(0, worldTopY);
+        const stageBottomY = Math.min(h, worldBottomY);
+        if (stageBottomY > stageTopY) {
           roadCtx.save();
-          roadCtx.setLineDash([6, 10]);
-          roadCtx.strokeStyle = 'rgba(255,255,255,0.35)';
-          roadCtx.lineWidth = 1.5;
           roadCtx.beginPath();
-          roadCtx.moveTo(roadLeft + roadW / 2, y - sqHeight * 0.5);
-          roadCtx.lineTo(roadLeft + roadW / 2, y + sqHeight * 0.5);
+          roadCtx.rect(roadLeft, stageTopY, roadW, stageBottomY - stageTopY);
+          roadCtx.clip();
+          roadCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+          roadCtx.lineWidth = 3;
+          roadCtx.setLineDash([dashLen, gapLen]);
+          roadCtx.lineDashOffset = 0;
+          roadCtx.beginPath();
+          roadCtx.moveTo(centerX, worldBottomY);
+          roadCtx.lineTo(centerX, worldTopY);
           roadCtx.stroke();
           roadCtx.restore();
-
-          // Número de casilla
-          roadCtx.fillStyle = 'rgba(255,255,255,0.65)';
-          roadCtx.font = 'bold 11px Inter, sans-serif';
-          roadCtx.textAlign = 'right';
-          roadCtx.fillText(sq === TOTAL_SQUARES ? 'META' : String(sq), roadLeft - 8, y + 4);
         }
 
         // Etiquetas de inicio de tramo
@@ -664,24 +718,6 @@
           roadCtx.strokeStyle = isSel ? '#fbbf24' : '#ffffff';
           roadCtx.stroke();
 
-          // Estrella discreta para el líder
-          if (r.role === 'lider') {
-            roadCtx.fillStyle = '#fbbf24';
-            roadCtx.font = 'bold 10px Inter, sans-serif';
-            roadCtx.textAlign = 'center';
-            roadCtx.fillText('★', x, y - g.radius - 3);
-          }
-
-          // Nombre corto debajo
-          roadCtx.fillStyle = 'rgba(15,23,42,0.82)';
-          roadCtx.font = '600 9px Inter, sans-serif';
-          const shortName = r.name.length > 10 ? r.name.slice(0, 9) + '…' : r.name;
-          const tw = roadCtx.measureText(shortName).width + 6;
-          roadCtx.fillRect(x - tw / 2, y + g.radius + 2, tw, 12);
-          roadCtx.fillStyle = '#f8fafc';
-          roadCtx.textAlign = 'center';
-          roadCtx.fillText(shortName, x, y + g.radius + 11);
-
           roadCtx.restore();
         });
       }
@@ -735,7 +771,11 @@
           roadCanvas.height = Math.round(h * dpr);
         }
         roadCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        scrollSquare = Math.max(-2, Math.min(MAX_SQUARE, scrollSquare));
+        // Acotar el scroll para evitar márgenes negros arriba y abajo
+        const visibleSquares = h / sqHeight;
+        const minScroll = 0;
+        const maxScroll = Math.max(0, MAX_SQUARE - visibleSquares + 1.5);
+        scrollSquare = Math.max(minScroll, Math.min(maxScroll, scrollSquare));
         const g = getGeometry();
         drawRoad(g);
         drawRiders(g);
@@ -986,6 +1026,51 @@
         rollDice(document.getElementById('chkAutoMove').checked);
       });
       document.getElementById('btnRollOnly').addEventListener('click', () => rollDice(false));
+
+      // Ceder tirada (Gregario -> Líder en contacto <= 1 casilla)
+      const giveModal = document.getElementById('giveRollModal');
+      document.getElementById('btnCloseGiveRoll').addEventListener('click', () => giveModal.classList.add('hidden'));
+      document.getElementById('btnOpenGiveRoll').addEventListener('click', () => {
+        const greg = state.riders.find((r) => r.id === selectedRiderId);
+        if (!greg || greg.role !== 'gregario') {
+          showToast('Selecciona un gregario para ceder su tirada');
+          return;
+        }
+        const leader = state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id);
+        if (!leader) {
+          showToast('Este equipo no tiene un líder asignado');
+          return;
+        }
+        if (Math.abs(leader.square - greg.square) > 1) {
+          showToast('El gregario debe estar en contacto con su líder (0 o 1 casilla)');
+          return;
+        }
+        const maxGive = Math.max(1, state.diceValue);
+        const inp = document.getElementById('inputGiveAmount');
+        inp.max = String(maxGive);
+        inp.value = String(Math.max(1, Math.floor(maxGive / 2)));
+        document.getElementById('giveRollInfo').textContent = `${greg.name} cede parte de su dado (${state.diceValue}) a ${leader.name} (${greg.team}).`;
+        giveModal.classList.remove('hidden');
+      });
+
+      document.getElementById('btnConfirmGiveRoll').addEventListener('click', () => {
+        const greg = state.riders.find((r) => r.id === selectedRiderId);
+        const leader = greg && state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id);
+        if (!greg || !leader) return;
+        const give = Math.max(0, Math.min(state.diceValue, Number(document.getElementById('inputGiveAmount').value) || 0));
+        const keep = state.diceValue - give;
+        const lDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, leader.square + give), leader.id);
+        leader.square = lDest.square;
+        leader.lane = lDest.lane;
+        const gDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, greg.square + keep), greg.id);
+        greg.square = gDest.square;
+        greg.lane = gDest.lane;
+        giveModal.classList.add('hidden');
+        saveLocal();
+        syncAllUI();
+        drawAll();
+        showToast(`${leader.name} +${give} · ${greg.name} +${keep}`);
+      });
 
       // Tirada grupal: cada bloque (separado por >= 2 casillas) tira su propio dado
       function getGroupsByGap() {
@@ -1268,25 +1353,31 @@
         saveLocal();
         syncAllUI();
         drawAll();
+        showToast('Ciclistas colocados en la salida');
       });
 
-      document.getElementById('btnGoStart').addEventListener('click', () => { scrollSquare = 0; drawAll(); });
-      document.getElementById('btnGoFinish').addEventListener('click', () => { scrollSquare = TOTAL_SQUARES - 4; drawAll(); });
-      document.getElementById('btnGoPeloton').addEventListener('click', () => {
-        const avg = state.riders.reduce((s, r) => s + r.square, 0) / state.riders.length;
-        scrollSquare = Math.max(0, avg - 4);
-        drawAll();
+      // Portada y Menú de pruebas (Retro 80's / Actual)
+      document.getElementById('btnStartFromCover').addEventListener('click', () => {
+        document.getElementById('coverScreen').classList.add('hidden');
+        document.getElementById('menuModal').classList.remove('hidden');
       });
-      document.getElementById('btnZoomIn').addEventListener('click', () => { sqHeight = Math.min(110, sqHeight + 10); drawAll(); });
-      document.getElementById('btnZoomOut').addEventListener('click', () => { sqHeight = Math.max(38, sqHeight - 10); drawAll(); });
-
-      // Menú de pruebas
+      document.getElementById('btnEraActual').addEventListener('click', () => {
+        selectedEra = 'actual';
+        document.getElementById('btnEraActual').className = 'era-btn py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider';
+        document.getElementById('btnEraRetro').className = 'era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider';
+      });
+      document.getElementById('btnEraRetro').addEventListener('click', () => {
+        selectedEra = 'retro';
+        document.getElementById('btnEraRetro').className = 'era-btn py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs uppercase tracking-wider';
+        document.getElementById('btnEraActual').className = 'era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider';
+      });
       document.getElementById('btnOpenMenu').addEventListener('click', () => document.getElementById('menuModal').classList.remove('hidden'));
       document.getElementById('btnCloseMenu').addEventListener('click', () => document.getElementById('menuModal').classList.add('hidden'));
       document.querySelectorAll('.mode-card').forEach((card) => {
         card.addEventListener('click', () => {
+          const fullMode = `${selectedEra}_${card.dataset.mode}`;
           saveLocal();
-          state = loadRaceState(card.dataset.mode);
+          state = loadRaceState(fullMode);
           photoCache.clear();
           sceneryCache.clear();
           scrollSquare = 0;
@@ -1354,7 +1445,7 @@
 
       async function handleTexUpload(file, slot) {
         if (!file) return;
-        const dataUrl = await compressImage(file, 512, 512, 0.7);
+        const dataUrl = await compressImage(file, 1024, 1024, 0.9);
         state.scenery[activeSegmentIdx][slot] = dataUrl;
         sceneryCache.clear();
         saveLocal();
@@ -1422,7 +1513,7 @@
       window.addEventListener('resize', drawAll);
 
       // ==================== ARRANQUE ====================
-      const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'tour';
+      const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'actual_tour';
       state = loadRaceState(initialMode);
       syncAllUI();
       drawAll();
@@ -1484,9 +1575,9 @@
     const inputRoom = document.getElementById('inputRoomCode');
     const inputCfg = document.getElementById('inputFirebaseConfig');
 
-    inputRoom.value = localStorage.getItem(ROOM_KEY) || '';
+    if (inputRoom) inputRoom.value = localStorage.getItem(ROOM_KEY) || '';
     const savedCfg = localStorage.getItem(CFG_KEY);
-    if (savedCfg) inputCfg.value = savedCfg;
+    if (savedCfg && inputCfg) inputCfg.value = savedCfg;
 
     function getCompactPayload(st) {
       return {
