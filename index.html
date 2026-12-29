@@ -360,7 +360,7 @@
       const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES; // 106
       const PLAYABLE_LANES = 3; // 3 filas centradas en los carriles centrales (1, 2, 3) de 5
       const NUM_RIDERS = 18;
-      const DEFAULT_MAILLOT = '#565758'; // RGB(86, 87, 88)
+      const DEFAULT_MAILLOT = '#cbd5e1'; // Gris claro/plata suave (no blanco) para destacar sobre el asfalto
       const STORAGE_PREFIX = 'chapas_v5_100_';
       const ACTIVE_MODE_KEY = 'chapas_v5_active_mode';
 
@@ -520,7 +520,7 @@
         const lanePitch = roadW / totalVirtualLanes;
         const visualLaneW = lanePitch;
         const playableStart = roadLeft + lanePitch;
-        const radius = Math.max(20, Math.min(38, lanePitch * 0.46, sqHeight * 0.48));
+        const radius = Math.max(24, Math.min(38, lanePitch * 0.56, sqHeight * 0.52));
         return { w, h, roadW, roadLeft, roadRight, visualLaneW, playableStart, radius };
       }
 
@@ -711,8 +711,8 @@
           roadCtx.closePath();
           roadCtx.fillStyle = 'rgb(86, 87, 88)';
           roadCtx.fill();
-          roadCtx.lineWidth = 1;
-          roadCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+          roadCtx.lineWidth = 1.2;
+          roadCtx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
           roadCtx.stroke();
 
           const innerR = g.radius * 0.89;
