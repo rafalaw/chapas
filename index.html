@@ -130,8 +130,21 @@
           <button id="btnSubStage" type="button" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">Etapa actual</button>
           <button id="btnSubGC" type="button" class="py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700">General</button>
         </div>
+        <div class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
+          <span id="finishRoundBadge" class="text-[10px] font-bold text-amber-300">Meta · Ronda 0 (+0s)</span>
+          <button id="btnNextFinishRound" type="button" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10px] font-bold">+1 Ronda (+6s)</button>
+        </div>
+        <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/30 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-emerald-300 uppercase">Bandeja de meta</span>
+            <span id="finishTrayCount" class="text-[10px] text-emerald-200/80 font-mono">0</span>
+          </div>
+          <div id="finishTrayList" class="flex flex-wrap gap-1 min-h-[24px] text-[10px] text-slate-400">
+            Sin llegadas todavía
+          </div>
+        </div>
         <p class="text-[10px] text-slate-400 leading-snug">
-          Regla: 1 casilla = 1 s. Chapas consecutivas sin hueco = mismo tiempo. Si un grupo entra tras hueco se suma la diferencia de casillas.
+          Al entrar en meta (cas. ≥100): tiempo = (Ronda × 6 s) + (106 − casilla final). Usa +1 Ronda para el siguiente grupo.
         </p>
         <div id="standingsList" class="flex-1 overflow-y-auto space-y-1 pr-1"></div>
         <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800">
@@ -358,9 +371,9 @@
       const TOTAL_SQUARES = 100;
       const EXTRA_SQUARES = 6;
       const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES; // 106
-      const PLAYABLE_LANES = 3; // 3 filas centradas en los carriles centrales (1, 2, 3) de 5
+      const PLAYABLE_LANES = 3;
       const NUM_RIDERS = 18;
-      const DEFAULT_MAILLOT = '#cbd5e1'; // Gris claro/plata suave (no blanco) para destacar sobre el asfalto
+      const DEFAULT_MAILLOT = '#cbd5e1';
       const STORAGE_PREFIX = 'chapas_v5_100_';
       const ACTIVE_MODE_KEY = 'chapas_v5_active_mode';
 
@@ -385,7 +398,7 @@
       let state = null;
       let selectedRiderId = 1;
       let activeSegmentIdx = 0;
-      let standingsView = 'stage'; // 'stage' | 'gc'
+      let standingsView = 'stage';
       let scrollSquare = 0;
       let sqHeight = 68;
       let editingRiderId = null;
@@ -394,7 +407,6 @@
       let isPanning = false;
       let panStartY = 0;
       let panStartScrollSq = 0;
-      let pointerDownPos = { x: 0, y: 0 };
       let isAnimatingMove = false;
 
       const photoCache = new Map();
@@ -447,7 +459,9 @@
             color: DEFAULT_MAILLOT,
             photo: null,
             square: Math.max(0, 5 - row),
-            lane
+            lane,
+            lastPreRollSquare: null,
+            lastPreRollCanGive: false
           });
         }
         return list;
@@ -459,6 +473,8 @@
           stageNumber: 1,
           diceValue: 1,
           diceHistory: [],
+          finishRound: 0,
+          finishOrder: [],
           riders: createDefaultRiders(),
           scenery: [
             { left: null, road: null, right: null },
@@ -476,6 +492,8 @@
         base.diceValue = Number(parsed.diceValue) || 1;
         base.diceHistory = Array.isArray(parsed.diceHistory) ? parsed.diceHistory.slice(-30) : [];
         base.gcTimes = (parsed.gcTimes && typeof parsed.gcTimes === 'object') ? parsed.gcTimes : {};
+        base.finishRound = Number(parsed.finishRound) || 0;
+        base.finishOrder = Array.isArray(parsed.finishOrder) ? parsed.finishOrder : [];
 
         if (Array.isArray(parsed.scenery)) {
           for (let i = 0; i < 3; i++) {
@@ -497,21 +515,20 @@
               team: src.team || `Equipo ${Math.floor(i / 2) + 1}`,
               role: src.role === 'gregario' ? 'gregario' : 'lider',
               color: src.color || DEFAULT_MAILLOT,
-            photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
-            square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
-            lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0)),
-            lastPreRollSquare: typeof src.lastPreRollSquare === 'number' ? src.lastPreRollSquare : null
-          };
+              photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
+              square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
+              lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0)),
+              lastPreRollSquare: typeof src.lastPreRollSquare === 'number' ? src.lastPreRollSquare : null,
+              lastPreRollCanGive: Boolean(src.lastPreRollCanGive)
+            };
+          }
         }
+        return base;
       }
-      return base;
-    }
 
       function loadRaceState(modeId) {
         let parsed = null;
-        if (memoryStateByMode.has(modeId)) {
-          parsed = memoryStateByMode.get(modeId);
-        }
+        if (memoryStateByMode.has(modeId)) parsed = memoryStateByMode.get(modeId);
         if (!parsed) {
           try {
             const raw = localStorage.getItem(getStorageKey(modeId));
@@ -533,7 +550,9 @@
             road: seg?.road || null,
             right: seg?.right || null
           })),
-          gcTimes: { ...(st.gcTimes || {}) }
+          gcTimes: { ...(st.gcTimes || {}) },
+          finishRound: Number(st.finishRound) || 0,
+          finishOrder: Array.isArray(st.finishOrder) ? st.finishOrder.map((f) => ({ ...f })) : []
         };
       }
 
@@ -557,9 +576,7 @@
             lite.riders = lite.riders.map((r) => ({ ...r, photo: null }));
             localStorage.setItem(getStorageKey(state.mode), JSON.stringify(lite));
           } catch (_) {}
-          if (!silent) {
-            showToast('Espacio del navegador lleno: cambios en memoria. Usa Guardar (.json)');
-          }
+          if (!silent) showToast('Espacio del navegador lleno: cambios en memoria. Usa Guardar (.json)');
         }
         if (typeof window.__chapasPushOnline === 'function') {
           window.__chapasPushOnline(state);
@@ -860,10 +877,60 @@
       }
 
       // ==================== CLASIFICACIÓN ====================
+      function recordRiderFinish(rider) {
+        if (!rider || rider.square < TOTAL_SQUARES) return;
+        if (!Array.isArray(state.finishOrder)) state.finishOrder = [];
+        if (state.finishOrder.some((f) => f.riderId === rider.id)) return;
+        const round = Number(state.finishRound) || 0;
+        const finishSq = Math.min(MAX_SQUARE, Math.max(TOTAL_SQUARES, rider.square));
+        const rawTime = (round * 6) + (MAX_SQUARE - finishSq);
+        state.finishOrder.push({ riderId: rider.id, round, finishSq, rawTime });
+      }
+
       function computeStageClassification() {
+        const finished = Array.isArray(state.finishOrder) ? state.finishOrder : [];
+        const finishedIds = new Set(finished.map((f) => f.riderId));
+        const results = [];
+
+        if (finished.length > 0) {
+          const sortedFinished = [...finished].sort((a, b) => a.rawTime - b.rawTime || b.finishSq - a.finishSq);
+          const baseTime = sortedFinished[0].rawTime;
+          sortedFinished.forEach((entry, idx) => {
+            const rider = state.riders.find((r) => r.id === entry.riderId);
+            if (!rider) return;
+            results.push({
+              pos: idx + 1,
+              rider,
+              timeLost: Math.max(0, entry.rawTime - baseTime),
+              finished: true,
+              round: entry.round,
+              finishSq: entry.finishSq
+            });
+          });
+          const pending = state.riders
+            .filter((r) => !finishedIds.has(r.id))
+            .sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
+          const maxRaw = sortedFinished[sortedFinished.length - 1].rawTime;
+          let prevSq = pending.length ? pending[0].square : 0;
+          let pendingGap = 0;
+          pending.forEach((rider, idx) => {
+            if (idx > 0) {
+              const gap = prevSq - rider.square;
+              if (gap > 1) pendingGap += gap;
+            }
+            results.push({
+              pos: results.length + 1,
+              rider,
+              timeLost: Math.max(0, (maxRaw - baseTime) + pendingGap),
+              finished: false
+            });
+            prevSq = rider.square;
+          });
+          return results;
+        }
+
         const sorted = [...state.riders].sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
         if (sorted.length === 0) return [];
-        const results = [];
         let currentGroupTime = 0;
         let prevSq = sorted[0].square;
 
@@ -872,7 +939,7 @@
             const gap = prevSq - rider.square;
             if (gap > 1) currentGroupTime += gap;
           }
-          results.push({ pos: idx + 1, rider, timeLost: currentGroupTime });
+          results.push({ pos: idx + 1, rider, timeLost: currentGroupTime, finished: false });
           prevSq = rider.square;
         });
         return results;
@@ -881,17 +948,46 @@
       function renderStandings() {
         const container = document.getElementById('standingsList');
         if (!container) return;
+
+        const badge = document.getElementById('finishRoundBadge');
+        if (badge) badge.textContent = `Meta · Ronda ${Number(state.finishRound) || 0} (+${(Number(state.finishRound) || 0) * 6}s)`;
+
+        const trayList = document.getElementById('finishTrayList');
+        const trayCount = document.getElementById('finishTrayCount');
+        const finished = Array.isArray(state.finishOrder) ? [...state.finishOrder] : [];
+        if (trayCount) trayCount.textContent = String(finished.length);
+        if (trayList) {
+          if (finished.length === 0) {
+            trayList.innerHTML = '<span class="text-[10px] text-slate-400">Sin llegadas todavía</span>';
+          } else {
+            const sortedF = finished.sort((a, b) => a.rawTime - b.rawTime || b.finishSq - a.finishSq);
+            const baseT = sortedF[0].rawTime;
+            trayList.innerHTML = sortedF.map((entry, idx) => {
+              const rider = state.riders.find((r) => r.id === entry.riderId);
+              if (!rider) return '';
+              const rel = Math.max(0, entry.rawTime - baseT);
+              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-900 border border-emerald-500/40 text-[10px] text-slate-100">
+                <span class="w-2.5 h-2.5 rounded-full border border-white/60" style="background:${rider.color || DEFAULT_MAILLOT}"></span>
+                <b class="text-emerald-300">${idx + 1}.</b> ${rider.name}
+                <span class="font-mono text-[9px] text-slate-400">${formatTime(rel)}</span>
+              </span>`;
+            }).join('');
+          }
+        }
+
         container.innerHTML = '';
 
         if (standingsView === 'stage') {
           computeStageClassification().forEach((row) => {
             const el = document.createElement('div');
             el.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px]';
+            const tag = row.finished ? `<span class="text-[9px] text-emerald-400 font-bold">🏁R${row.round}</span>` : '';
             el.innerHTML = `
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-5 text-right font-bold text-amber-400">${row.pos}.</span>
                 <span class="w-3 h-3 rounded-full shrink-0 border border-white/60" style="background:${row.rider.color || DEFAULT_MAILLOT}"></span>
                 <span class="truncate font-semibold">${row.rider.name}</span>
+                ${tag}
               </div>
               <span class="font-mono text-[10px] text-slate-300 shrink-0">${formatTime(row.timeLost)}</span>
             `;
@@ -1021,10 +1117,17 @@
         return { square: 0, lane: 0 };
       }
 
+      function getTeamLeaderForGregario(greg) {
+        if (!greg || greg.role !== 'gregario') return null;
+        return state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id) || null;
+      }
+
       function animateMoveRider(rider, steps) {
         if (isAnimatingMove || steps <= 0) return;
         isAnimatingMove = true;
         rider.lastPreRollSquare = rider.square;
+        const preLeader = getTeamLeaderForGregario(rider);
+        rider.lastPreRollCanGive = Boolean(preLeader && Math.abs(preLeader.square - rider.square) <= 1);
 
         const targetSq = Math.min(MAX_SQUARE, rider.square + steps);
         const dest = findBestSlotLeftToRight(targetSq, rider.id);
@@ -1033,6 +1136,7 @@
         if (finalSteps <= 0) {
           rider.lane = dest.lane;
           isAnimatingMove = false;
+          recordRiderFinish(rider);
           saveLocal();
           syncAllUI();
           drawAll();
@@ -1046,6 +1150,7 @@
             rider.square = dest.square;
             rider.lane = dest.lane;
             isAnimatingMove = false;
+            recordRiderFinish(rider);
             saveLocal();
             syncAllUI();
             drawAll();
@@ -1083,7 +1188,11 @@
           if (rider) animateMoveRider(rider, val);
         } else {
           const rider = state.riders.find((r) => r.id === selectedRiderId);
-          if (rider) rider.lastPreRollSquare = rider.square;
+          if (rider) {
+            rider.lastPreRollSquare = rider.square;
+            const preLeader = getTeamLeaderForGregario(rider);
+            rider.lastPreRollCanGive = Boolean(preLeader && Math.abs(preLeader.square - rider.square) <= 1);
+          }
         }
       }
 
@@ -1092,11 +1201,6 @@
 
       const giveModal = document.getElementById('giveRollModal');
       const giveAmountInput = document.getElementById('inputGiveAmount');
-
-      function getTeamLeaderForGregario(greg) {
-        if (!greg || greg.role !== 'gregario') return null;
-        return state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id) || null;
-      }
 
       function updateGiveRollPreview() {
         const greg = state.riders.find((r) => r.id === selectedRiderId);
@@ -1117,7 +1221,10 @@
         const leader = getTeamLeaderForGregario(greg);
         if (!leader) return showToast('Este equipo no tiene un líder asignado');
         const refSquare = typeof greg.lastPreRollSquare === 'number' ? greg.lastPreRollSquare : greg.square;
-        if (Math.abs(leader.square - refSquare) > 1) return showToast('El gregario debía estar en contacto con su líder antes de tirar (0 o 1 casilla)');
+        const canGive = typeof greg.lastPreRollCanGive === 'boolean'
+          ? greg.lastPreRollCanGive
+          : (Math.abs(leader.square - refSquare) <= 1);
+        if (!canGive) return showToast('El gregario debía estar en contacto con su líder antes de tirar (0 o 1 casilla)');
         const maxGive = Math.max(0, state.diceValue);
         giveAmountInput.max = String(maxGive);
         giveAmountInput.value = String(Math.floor(maxGive / 2));
@@ -1135,9 +1242,11 @@
         const lDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, leader.square + give), leader.id);
         leader.square = lDest.square;
         leader.lane = lDest.lane;
+        recordRiderFinish(leader);
         const gDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, greg.square + keep), greg.id);
         greg.square = gDest.square;
         greg.lane = gDest.lane;
+        recordRiderFinish(greg);
         giveModal.classList.add('hidden');
         saveLocal();
         syncAllUI();
@@ -1172,6 +1281,7 @@
             const dest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, r.square + val), r.id);
             r.square = dest.square;
             r.lane = dest.lane;
+            recordRiderFinish(r);
           });
         });
         saveLocal();
@@ -1237,7 +1347,6 @@
 
       roadCanvas.addEventListener('pointerdown', (e) => {
         const pos = getPointerPos(e);
-        pointerDownPos = pos;
         const hit = hitTestRider(pos.x, pos.y);
         if (hit) {
           draggingRiderId = hit.id;
@@ -1271,6 +1380,8 @@
 
       roadCanvas.addEventListener('pointerup', () => {
         if (draggingRiderId !== null) {
+          const r = state.riders.find((x) => x.id === draggingRiderId);
+          if (r) recordRiderFinish(r);
           draggingRiderId = null;
           saveLocal();
           syncAllUI();
@@ -1332,11 +1443,20 @@
         renderStandings();
       });
 
+      document.getElementById('btnNextFinishRound').addEventListener('click', () => {
+        state.finishRound = (Number(state.finishRound) || 0) + 1;
+        saveLocal();
+        renderStandings();
+        showToast(`Ronda de meta ${state.finishRound} (+${state.finishRound * 6}s base)`);
+      });
+
       document.getElementById('btnFinishAndSaveStage').addEventListener('click', () => {
         computeStageClassification().forEach((row) => {
           state.gcTimes[row.rider.id] = (state.gcTimes[row.rider.id] || 0) + row.timeLost;
         });
         state.stageNumber += 1;
+        state.finishRound = 0;
+        state.finishOrder = [];
         state.riders.forEach((r, idx) => {
           r.lane = idx % PLAYABLE_LANES;
           r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
@@ -1362,45 +1482,52 @@
           const rows = computeStageClassification();
           return {
             title: `${MODES[state.mode].name}_Etapa_${state.stageNumber}`,
-            headers: ['Posición', 'Ciclista', 'Equipo', 'Rol', 'Casilla', 'Tiempo'],
-            data: rows.map((row) => [row.pos, row.rider.name, row.rider.team || '', row.rider.role === 'lider' ? 'Líder' : 'Gregario', row.rider.square, formatTime(row.timeLost)])
+            headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
+            data: rows.map((row) => [row.pos, row.rider.name, row.rider.team || '', formatTime(row.timeLost)])
           };
         }
         const rows = [...state.riders].map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 })).sort((a, b) => a.total - b.total);
         const leader = rows.length ? rows[0].total : 0;
         return {
           title: `${MODES[state.mode].name}_General_Etapa_${state.stageNumber}`,
-          headers: ['Posición', 'Ciclista', 'Equipo', 'Rol', 'Tiempo Total', 'Diferencia'],
-          data: rows.map((row, idx) => [idx + 1, row.rider.name, row.rider.team || '', row.rider.role === 'lider' ? 'Líder' : 'Gregario', formatTotalTime(row.total), idx === 0 ? 'm.t.' : formatTime(row.total - leader)])
+          headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
+          data: rows.map((row, idx) => [idx + 1, row.rider.name, row.rider.team || '', idx === 0 ? formatTotalTime(row.total) : formatTime(row.total - leader)])
         };
       }
 
-      document.getElementById('btnCopySheets').addEventListener('click', async () => {
+      document.getElementById('btnCopySheets').addEventListener('click', () => {
         const exp = buildStandingsRowsForExport();
         const tsv = [exp.headers.join('\t'), ...exp.data.map((r) => r.join('\t'))].join('\n');
+        const ta = document.createElement('textarea');
+        ta.value = tsv;
+        document.body.appendChild(ta);
+        ta.select();
         try {
-          await navigator.clipboard.writeText(tsv);
+          document.execCommand('copy');
           showToast('Tabla copiada: pega con Ctrl+V en Google Hojas');
         } catch (_) {
           showToast('No se pudo copiar; usa CSV Hojas');
         }
+        document.body.removeChild(ta);
       });
 
       document.getElementById('btnExportCsv').addEventListener('click', () => {
         const exp = buildStandingsRowsForExport();
-        const escapeCsv = (v) => `"${String(v).replace(/"/g, '""')}"`;
-        const csv = [exp.headers.map(escapeCsv).join(','), ...exp.data.map((r) => r.map(escapeCsv).join(','))].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = [exp.headers.map(escapeCsv).join(';'), ...exp.data.map((r) => r.map(escapeCsv).join(';'))].join('\r\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = `${exp.title}.csv`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast('Archivo .CSV descargado');
+        showToast('CSV descargado por columnas (Posición, Ciclista, Equipo, Tiempo)');
       });
 
       document.getElementById('btnResetPositions').addEventListener('click', () => {
+        state.finishRound = 0;
+        state.finishOrder = [];
         state.riders.forEach((r, idx) => {
           r.lane = idx % PLAYABLE_LANES;
           r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
@@ -1592,11 +1719,7 @@
             memoryStateByMode.set(state.mode, cloneStateForStorage(state));
             syncAllUI();
             drawAll();
-            showToast(
-              diskQuotaHit
-                ? 'Respaldo cargado en memoria (límite de disco alcanzado)'
-                : 'Respaldo .json cargado con chapas y fotos'
-            );
+            showToast(diskQuotaHit ? 'Respaldo cargado en memoria (límite de disco alcanzado)' : 'Respaldo .json cargado con chapas y fotos');
           } catch (_) {
             showToast('Archivo .json no válido');
           }
@@ -1626,6 +1749,8 @@
         }
         state.stageNumber = remote.stageNumber || state.stageNumber;
         state.diceValue = remote.diceValue || state.diceValue;
+        if (typeof remote.finishRound === 'number') state.finishRound = remote.finishRound;
+        if (Array.isArray(remote.finishOrder)) state.finishOrder = remote.finishOrder;
         if (Array.isArray(remote.diceHistory)) state.diceHistory = remote.diceHistory;
         if (remote.gcTimes) state.gcTimes = remote.gcTimes;
         remote.riders.forEach((rr) => {
@@ -1681,6 +1806,8 @@
         mode: st.mode,
         stageNumber: st.stageNumber,
         diceValue: st.diceValue,
+        finishRound: Number(st.finishRound) || 0,
+        finishOrder: Array.isArray(st.finishOrder) ? st.finishOrder : [],
         diceHistory: (st.diceHistory || []).slice(-12),
         gcTimes: st.gcTimes || {},
         updatedAt: Date.now(),
