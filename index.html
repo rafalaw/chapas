@@ -546,9 +546,6 @@
           localStorage.setItem(ACTIVE_MODE_KEY, state.mode);
           localStorage.setItem(getStorageKey(state.mode), JSON.stringify(snapshot));
         } catch (err) {
-          // Si supera la cuota de localStorage (muy común con texturas en varios modos),
-          // intentamos al menos guardar el estado sin texturas/fotos en disco, manteniendo
-          // el respaldo completo en memoria durante la sesión.
           try {
             const lite = cloneStateForStorage(snapshot);
             lite.scenery = [
@@ -1669,6 +1666,10 @@
     const savedCfg = localStorage.getItem(CFG_KEY);
     if (savedCfg && inputCfg) inputCfg.value = savedCfg;
 
+    function getRoomDocRef(code) {
+      return doc(db, 'artifacts', appId, 'rooms', code);
+    }
+
     function getCompactPayload(st) {
       return {
         mode: st.mode,
@@ -1694,7 +1695,7 @@
       clearTimeout(pushTimer);
       pushTimer = setTimeout(async () => {
         try {
-          const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoom}`);
+          const ref = getRoomDocRef(currentRoom);
           await setDoc(ref, getCompactPayload(st), { merge: true });
         } catch (err) {
           console.error('Error sincronizando sala:', err);
@@ -1743,7 +1744,7 @@
         else await signInAnonymously(auth);
         if (unsub) unsub();
         currentRoom = code;
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoom}`);
+        const ref = getRoomDocRef(currentRoom);
         unsub = onSnapshot(ref, (snap) => {
           if (!snap.exists()) return;
           applyingRemote = true;
