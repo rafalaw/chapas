@@ -68,6 +68,26 @@
 
     <!-- Lienzo principal de la carretera -->
     <main id="canvasContainer" class="flex-1 relative min-w-0 h-full overflow-hidden bg-slate-950">
+      <!-- Bandeja interactiva de meta (flotante y movible para no tapar 104-105) -->
+      <div id="finishTray" class="absolute top-2.5 left-2.5 z-20 max-w-[92%] w-[320px] px-2.5 py-2 rounded-2xl bg-slate-900/92 backdrop-blur-md border border-amber-500/40 shadow-2xl flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="finishTrayDragHandle" title="Arrastra para mover la bandeja" class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 cursor-move text-slate-400 hover:text-amber-300 font-semibold shrink-0">
+              <span>⋮⋮</span>
+            </div>
+            <span class="font-display uppercase tracking-wider text-amber-400 text-xs truncate">Bandeja de Meta</span>
+            <span id="finishRoundBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold shrink-0">Ronda 0 (+0s)</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnAddFinishRound" type="button" class="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">+1 Ronda (+6s)</button>
+            <button id="btnClearFinishZone" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold">Despejar ≥100</button>
+          </div>
+        </div>
+        <div id="finishTrayList" class="flex items-center gap-1.5 overflow-x-auto min-h-[30px] py-0.5 text-[10px] text-slate-400">
+          Arrastra aquí las chapas que cruzan la meta (o pulsa Despejar ≥100)
+        </div>
+      </div>
+
       <canvas id="roadCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
 
       <!-- Dado flotante pegado a la carretera -->
@@ -95,9 +115,6 @@
         </div>
         <button id="btnGroupRoll" type="button" class="w-full py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-[10px] font-bold transition">
           👥 Tirada grupal
-        </button>
-        <button id="btnOpenGiveRoll" type="button" class="w-full py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 text-[10px] font-bold transition">
-          🤝 Ceder tirada
         </button>
         <div id="diceHistoryBar" class="flex items-center gap-1 max-w-[122px] overflow-x-auto text-[10px] text-slate-400"></div>
       </div>
@@ -130,21 +147,8 @@
           <button id="btnSubStage" type="button" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">Etapa actual</button>
           <button id="btnSubGC" type="button" class="py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700">General</button>
         </div>
-        <div class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
-          <span id="finishRoundBadge" class="text-[10px] font-bold text-amber-300">Meta · Ronda 0 (+0s)</span>
-          <button id="btnNextFinishRound" type="button" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[10px] font-bold">+1 Ronda (+6s)</button>
-        </div>
-        <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/30 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-bold text-emerald-300 uppercase">Bandeja de meta</span>
-            <span id="finishTrayCount" class="text-[10px] text-emerald-200/80 font-mono">0</span>
-          </div>
-          <div id="finishTrayList" class="flex flex-wrap gap-1 min-h-[24px] text-[10px] text-slate-400">
-            Sin llegadas todavía
-          </div>
-        </div>
         <p class="text-[10px] text-slate-400 leading-snug">
-          Al entrar en meta (cas. ≥100): tiempo = (Ronda × 6 s) + (106 − casilla final). Usa +1 Ronda para el siguiente grupo.
+          Meta por rondas (+6 s/ronda) + orden de llegada. Sin hueco = mt. Ganador = -.
         </p>
         <div id="standingsList" class="flex-1 overflow-y-auto space-y-1 pr-1"></div>
         <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800">
@@ -220,7 +224,7 @@
     </aside>
   </div>
 
-  <!-- Modal Online (Solo / Sala en tiempo real) -->
+  <!-- Modal Online -->
   <div id="onlineModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3">
       <div class="flex items-center justify-between">
@@ -236,7 +240,7 @@
         <input id="inputRoomCode" type="text" placeholder="EJ: TOUR-2026" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white uppercase" />
       </div>
       <div>
-        <label class="block text-[11px] text-slate-400 mb-1">Configuración Firebase (JSON, opcional en GitHub Pages)</label>
+        <label class="block text-[11px] text-slate-400 mb-1">Configuración Firebase (JSON, opcional)</label>
         <textarea id="inputFirebaseConfig" rows="3" placeholder='{"apiKey":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200"></textarea>
       </div>
       <p id="onlineStatusMsg" class="text-[11px] text-slate-300">Estado: Modo Solo (local)</p>
@@ -247,7 +251,7 @@
     </div>
   </div>
 
-  <!-- Portada previa: CHAPAS -->
+  <!-- Portada previa -->
   <div id="coverScreen" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 overflow-hidden">
     <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(245,158,11,0.22),_rgba(15,23,42,0.96)_68%)]"></div>
     <div class="relative z-10 flex flex-col items-center text-center max-w-md w-full gap-5">
@@ -271,7 +275,7 @@
     </div>
   </div>
 
-  <!-- Menú principal de pruebas (Retro 80's / Actual) -->
+  <!-- Menú principal -->
   <div id="menuModal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
       <div class="px-6 pt-5 pb-3 flex items-center justify-between border-b border-slate-800">
@@ -306,7 +310,7 @@
     </div>
   </div>
 
-  <!-- Modal Ceder Tirada (Gregario → Líder) -->
+  <!-- Modal Ceder Tirada -->
   <div id="giveRollModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3">
       <div class="flex items-center justify-between">
@@ -323,7 +327,7 @@
     </div>
   </div>
 
-  <!-- Modal Editar Ciclista (sin dorsal) -->
+  <!-- Modal Editar Ciclista -->
   <div id="editRiderModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 space-y-3.5">
       <div class="flex items-center justify-between">
@@ -350,7 +354,7 @@
       <div class="flex items-center gap-3">
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Color maillot</label>
-          <input id="editRiderColor" type="color" value="#565758" class="w-12 h-9 rounded-lg bg-slate-950 border border-slate-700 cursor-pointer" />
+          <input id="editRiderColor" type="color" value="#cbd5e1" class="w-12 h-9 rounded-lg bg-slate-950 border border-slate-700 cursor-pointer" />
         </div>
         <div class="flex-1">
           <label class="block text-[11px] text-slate-400 mb-1">Foto circular</label>
@@ -367,15 +371,14 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // ==================== CONFIGURACIÓN ====================
       const TOTAL_SQUARES = 100;
-      const EXTRA_SQUARES = 6;
-      const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES; // 106
+      const EXTRA_SQUARES = 5;
+      const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES;
       const PLAYABLE_LANES = 3;
       const NUM_RIDERS = 18;
       const DEFAULT_MAILLOT = '#cbd5e1';
-      const STORAGE_PREFIX = 'chapas_v5_100_';
-      const ACTIVE_MODE_KEY = 'chapas_v5_active_mode';
+      const STORAGE_PREFIX = 'chapas_v6_100_';
+      const ACTIVE_MODE_KEY = 'chapas_v6_active_mode';
 
       const MODES = {
         actual_tour: { id: 'actual_tour', era: 'actual', name: 'Actual · Tour' },
@@ -394,7 +397,6 @@
       ];
       let selectedEra = 'actual';
 
-      // ==================== ESTADO ====================
       let state = null;
       let selectedRiderId = 1;
       let activeSegmentIdx = 0;
@@ -404,39 +406,59 @@
       let editingRiderId = null;
 
       let draggingRiderId = null;
+      let draggingStartSq = null;
       let isPanning = false;
       let panStartY = 0;
       let panStartScrollSq = 0;
       let isAnimatingMove = false;
-
-      const photoCache = new Map();
-      const sceneryCache = new Map();
-      const memoryStateByMode = new Map();
 
       const roadCanvas = document.getElementById('roadCanvas');
       const roadCtx = roadCanvas.getContext('2d');
       const minimapCanvas = document.getElementById('minimapCanvas');
       const minimapCtx = minimapCanvas.getContext('2d');
 
-      // ==================== UTILIDADES ====================
+      const memoryStateByMode = new Map();
+      const sceneryCache = new Map();
+      const photoCache = new Map();
+
+      let toastTimer = null;
       function showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.remove('opacity-0');
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.add('opacity-0'), 2200);
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      function moveRiderToTray(riderId, overrideSq = null) {
+        const rider = state.riders.find((r) => r.id === riderId);
+        if (!rider) return;
+        const existing = (state.finishOrder || []).find((e) => e.riderId === rider.id);
+        const rawSq = typeof overrideSq === 'number' ? overrideSq : rider.square;
+        const preservedSq = existing ? existing.finishSq : rawSq;
+        const finalSq = Math.max(TOTAL_SQUARES - 1, Math.min(MAX_SQUARE, preservedSq));
+        rider.square = finalSq;
+        if (existing) {
+          existing.inTray = true;
+        } else {
+          registerFinish(rider, finalSq);
+          const entry = state.finishOrder.find((e) => e.riderId === rider.id);
+          if (entry) entry.inTray = true;
+        }
+        saveLocal();
+        syncAllUI();
+        drawAll();
+        showToast(`${rider.name} en bandeja (c.${finalSq})`);
       }
 
       function formatTime(sec) {
         const s = Math.max(0, Math.round(sec));
-        if (s === 0) return 'm.t.';
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return `+${m}:${String(r).padStart(2, '0')}`;
-      }
-
-      function formatTotalTime(sec) {
-        const s = Math.max(0, Math.round(sec));
+        if (s === 0) return 'mt';
         const m = Math.floor(s / 60);
         const r = s % 60;
         return `${m}:${String(r).padStart(2, '0')}`;
@@ -491,9 +513,9 @@
         base.stageNumber = Number(parsed.stageNumber) || 1;
         base.diceValue = Number(parsed.diceValue) || 1;
         base.diceHistory = Array.isArray(parsed.diceHistory) ? parsed.diceHistory.slice(-30) : [];
-        base.gcTimes = (parsed.gcTimes && typeof parsed.gcTimes === 'object') ? parsed.gcTimes : {};
         base.finishRound = Number(parsed.finishRound) || 0;
         base.finishOrder = Array.isArray(parsed.finishOrder) ? parsed.finishOrder : [];
+        base.gcTimes = (parsed.gcTimes && typeof parsed.gcTimes === 'object') ? parsed.gcTimes : {};
 
         if (Array.isArray(parsed.scenery)) {
           for (let i = 0; i < 3; i++) {
@@ -527,8 +549,7 @@
       }
 
       function loadRaceState(modeId) {
-        let parsed = null;
-        if (memoryStateByMode.has(modeId)) parsed = memoryStateByMode.get(modeId);
+        let parsed = memoryStateByMode.get(modeId) || null;
         if (!parsed) {
           try {
             const raw = localStorage.getItem(getStorageKey(modeId));
@@ -544,15 +565,15 @@
           stageNumber: st.stageNumber,
           diceValue: st.diceValue,
           diceHistory: Array.isArray(st.diceHistory) ? st.diceHistory.slice(-30) : [],
+          finishRound: st.finishRound || 0,
+          finishOrder: Array.isArray(st.finishOrder) ? st.finishOrder.map((e) => ({ ...e })) : [],
           riders: st.riders.map((r) => ({ ...r })),
           scenery: (st.scenery || []).map((seg) => ({
             left: seg?.left || null,
             road: seg?.road || null,
             right: seg?.right || null
           })),
-          gcTimes: { ...(st.gcTimes || {}) },
-          finishRound: Number(st.finishRound) || 0,
-          finishOrder: Array.isArray(st.finishOrder) ? st.finishOrder.map((f) => ({ ...f })) : []
+          gcTimes: { ...(st.gcTimes || {}) }
         };
       }
 
@@ -561,26 +582,91 @@
         if (!state || !state.mode) return;
         const snapshot = cloneStateForStorage(state);
         memoryStateByMode.set(state.mode, snapshot);
-
         try {
           localStorage.setItem(ACTIVE_MODE_KEY, state.mode);
           localStorage.setItem(getStorageKey(state.mode), JSON.stringify(snapshot));
-        } catch (err) {
-          try {
-            const lite = cloneStateForStorage(snapshot);
-            lite.scenery = [
-              { left: null, road: null, right: null },
-              { left: null, road: null, right: null },
-              { left: null, road: null, right: null }
-            ];
-            lite.riders = lite.riders.map((r) => ({ ...r, photo: null }));
-            localStorage.setItem(getStorageKey(state.mode), JSON.stringify(lite));
-          } catch (_) {}
-          if (!silent) showToast('Espacio del navegador lleno: cambios en memoria. Usa Guardar (.json)');
+        } catch (_) {
+          if (!silent) showToast('Cambios guardados en memoria de sesión');
         }
         if (typeof window.__chapasPushOnline === 'function') {
           window.__chapasPushOnline(state);
         }
+      }
+
+      function getTeamLeaderForGregario(greg) {
+        if (!greg || greg.role !== 'gregario') return null;
+        return state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id) || null;
+      }
+
+      function recordPreRollContact(rider) {
+        if (!rider) return;
+        rider.lastPreRollSquare = rider.square;
+        const leader = getTeamLeaderForGregario(rider);
+        rider.lastPreRollCanGive = Boolean(leader && Math.abs(leader.square - rider.square) <= 1);
+      }
+
+      function registerFinish(rider, finishSq) {
+        if (!rider) return;
+        const sq = Math.max(TOTAL_SQUARES - 1, Math.min(MAX_SQUARE, Number(finishSq) || TOTAL_SQUARES));
+        const round = Number(state.finishRound) || 0;
+        const rawTime = (round * 6) + Math.max(0, MAX_SQUARE - sq);
+        const existing = (state.finishOrder || []).find((e) => e.riderId === rider.id);
+        // Si ya tenía registro de meta, conservamos su ronda y casilla originales para no alterar tiempos al despejar
+        if (existing) {
+          existing.inTray = Boolean(existing.inTray);
+          return;
+        }
+        state.finishOrder = (state.finishOrder || []).filter((e) => e.riderId !== rider.id);
+        state.finishOrder.push({
+          riderId: rider.id,
+          round,
+          finishSq: sq,
+          rawTime,
+          inTray: false
+        });
+      }
+
+      function restoreRiderFromTray(riderId) {
+        const rider = state.riders.find((r) => r.id === riderId);
+        if (!rider) return;
+        const entry = (state.finishOrder || []).find((e) => e.riderId === riderId);
+        rider.square = entry ? Math.max(TOTAL_SQUARES - 1, Math.min(MAX_SQUARE, entry.finishSq)) : TOTAL_SQUARES;
+        if (entry) entry.inTray = false;
+        saveLocal();
+        syncAllUI();
+        drawAll();
+      }
+
+      function renderFinishTray() {
+        const badge = document.getElementById('finishRoundBadge');
+        const list = document.getElementById('finishTrayList');
+        const round = Number(state.finishRound) || 0;
+        badge.textContent = `Ronda ${round} (+${round * 6}s)`;
+
+        const entries = state.finishOrder || [];
+        if (entries.length === 0) {
+          list.innerHTML = 'Arrastra aquí las chapas que cruzan la meta (o pulsa Despejar ≥100)';
+          return;
+        }
+        list.innerHTML = '';
+        entries.forEach((entry, idx) => {
+          const r = state.riders.find((x) => x.id === entry.riderId);
+          if (!r) return;
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.title = 'Pulsa para devolver a la pista';
+          chip.className = `shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl border text-[10px] font-semibold ${
+            entry.inTray ? 'bg-amber-500/20 border-amber-400 text-amber-100' : 'bg-slate-800/90 border-slate-600 text-slate-200'
+          }`;
+          chip.innerHTML = `
+            <span class="font-bold text-amber-400">${idx + 1}.</span>
+            <span class="w-2.5 h-2.5 rounded-full border border-white/60" style="background:${r.color || DEFAULT_MAILLOT}"></span>
+            <span>${r.name}</span>
+            <span class="text-slate-400">R${entry.round}</span>
+          `;
+          chip.addEventListener('click', () => restoreRiderFromTray(r.id));
+          list.appendChild(chip);
+        });
       }
 
       // ==================== GEOMETRÍA Y RENDER ====================
@@ -592,10 +678,9 @@
         const roadRight = roadLeft + roadW;
         const totalVirtualLanes = 5;
         const lanePitch = roadW / totalVirtualLanes;
-        const visualLaneW = lanePitch;
         const playableStart = roadLeft + lanePitch;
         const radius = Math.max(24, Math.min(38, lanePitch * 0.56, sqHeight * 0.52));
-        return { w, h, roadW, roadLeft, roadRight, visualLaneW, playableStart, radius };
+        return { w, h, roadW, roadLeft, roadRight, visualLaneW: lanePitch, playableStart, radius };
       }
 
       function squareToScreenY(sq) {
@@ -635,13 +720,10 @@
         const baseBottom = typeof anchorBottomY === 'number' ? anchorBottomY : (y + h);
         const offsetFromBottom = (baseBottom - y) % tileH;
         const firstY = y - (tileH - offsetFromBottom);
-
         ctx.save();
         ctx.beginPath();
         ctx.rect(x, y, w, h);
         ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
         for (let ty = firstY; ty < y + h; ty += tileH) {
           ctx.drawImage(img, x, ty, w, tileH);
         }
@@ -651,9 +733,6 @@
       function drawRoad(g) {
         const { w, h, roadLeft, roadW, roadRight } = g;
         roadCtx.clearRect(0, 0, w, h);
-        roadCtx.imageSmoothingEnabled = true;
-        roadCtx.imageSmoothingQuality = 'high';
-
         SEGMENTS.forEach((seg) => {
           const yBottom = squareToScreenY(seg.start) + sqHeight * 0.5;
           const yTop = squareToScreenY(seg.end) - sqHeight * 0.5;
@@ -661,7 +740,6 @@
           const clipBottom = Math.min(h, yBottom);
           if (clipBottom <= clipTop) return;
           const bandH = clipBottom - clipTop;
-
           const tex = state.scenery[seg.id] || {};
           roadCtx.fillStyle = seg.leftBg;
           roadCtx.fillRect(0, clipTop, roadLeft, bandH);
@@ -669,35 +747,30 @@
           roadCtx.fillRect(roadLeft, clipTop, roadW, bandH);
           roadCtx.fillStyle = seg.rightBg;
           roadCtx.fillRect(roadRight, clipTop, w - roadRight, bandH);
-
-          if (tex.left) {
-            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_l`, tex.left);
-            drawTiledVerticalClipped(roadCtx, img, 0, clipTop, roadLeft, bandH, yBottom);
-          }
-          if (tex.road) {
-            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_r`, tex.road);
-            drawTiledVerticalClipped(roadCtx, img, roadLeft, clipTop, roadW, bandH, yBottom);
-          }
-          if (tex.right) {
-            const img = getCachedImage(sceneryCache, `${state.mode}_seg${seg.id}_ri`, tex.right);
-            drawTiledVerticalClipped(roadCtx, img, roadRight, clipTop, w - roadRight, bandH, yBottom);
-          }
+          if (tex.left) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_l`, tex.left), 0, clipTop, roadLeft, bandH, yBottom);
+          if (tex.road) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_r`, tex.road), roadLeft, clipTop, roadW, bandH, yBottom);
+          if (tex.right) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_ri`, tex.right), roadRight, clipTop, w - roadRight, bandH, yBottom);
         });
 
         const startSq = Math.max(0, Math.floor(screenToSquare(h) - 1));
         const endSq = Math.min(MAX_SQUARE, Math.ceil(screenToSquare(0) + 1));
-
         for (let sq = startSq; sq <= endSq; sq++) {
-          const y = squareToScreenY(sq);
-          const lineY = y + sqHeight * 0.5;
-
+          const lineY = squareToScreenY(sq) + sqHeight * 0.5;
           if (sq === TOTAL_SQUARES) {
-            const cells = 16;
-            const cw = roadW / cells;
-            for (let c = 0; c < cells; c++) {
-              roadCtx.fillStyle = c % 2 === 0 ? '#ffffff' : '#111827';
-              roadCtx.fillRect(roadLeft + c * cw, lineY - 5, cw, 10);
-            }
+            roadCtx.save();
+            roadCtx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
+            roadCtx.lineWidth = 5;
+            roadCtx.beginPath();
+            roadCtx.moveTo(roadLeft + 40, lineY);
+            roadCtx.lineTo(roadRight - 40, lineY);
+            roadCtx.stroke();
+
+            roadCtx.font = '700 64px Oswald, Inter, sans-serif';
+            roadCtx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+            roadCtx.textAlign = 'center';
+            roadCtx.textBaseline = 'bottom';
+            roadCtx.fillText('META', roadLeft + roadW / 2, lineY - 8, 200);
+            roadCtx.restore();
           } else if (sq === 0) {
             roadCtx.strokeStyle = '#fbbf24';
             roadCtx.lineWidth = 3;
@@ -710,6 +783,16 @@
             roadCtx.setLineDash([8, 8]);
             roadCtx.strokeStyle = 'rgba(255,255,255,0.45)';
             roadCtx.lineWidth = 1.5;
+            roadCtx.beginPath();
+            roadCtx.moveTo(roadLeft, lineY);
+            roadCtx.lineTo(roadRight, lineY);
+            roadCtx.stroke();
+            roadCtx.restore();
+          } else {
+            roadCtx.save();
+            roadCtx.setLineDash([10, 10]);
+            roadCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+            roadCtx.lineWidth = 1.2;
             roadCtx.beginPath();
             roadCtx.moveTo(roadLeft, lineY);
             roadCtx.lineTo(roadRight, lineY);
@@ -733,37 +816,28 @@
           roadCtx.strokeStyle = 'rgba(255,255,255,0.65)';
           roadCtx.lineWidth = 3;
           roadCtx.setLineDash([dashLen, gapLen]);
-          roadCtx.lineDashOffset = 0;
           roadCtx.beginPath();
           roadCtx.moveTo(centerX, worldBottomY);
           roadCtx.lineTo(centerX, worldTopY);
           roadCtx.stroke();
           roadCtx.restore();
         }
-
-        SEGMENTS.forEach((seg) => {
-          const y = squareToScreenY(seg.start);
-          if (y < -20 || y > h + 20) return;
-          roadCtx.fillStyle = 'rgba(15,23,42,0.8)';
-          roadCtx.fillRect(roadRight + 6, y - 10, 82, 20);
-          roadCtx.fillStyle = '#fbbf24';
-          roadCtx.font = 'bold 10px Inter, sans-serif';
-          roadCtx.textAlign = 'left';
-          roadCtx.fillText(seg.name.toUpperCase(), roadRight + 12, y + 4);
-        });
       }
 
       function drawRiders(g) {
-        const sorted = [...state.riders].sort((a, b) => a.square - b.square || a.lane - b.lane);
+        const trayIds = new Set((state.finishOrder || []).filter((e) => e.inTray).map((e) => e.riderId));
+        const sorted = [...state.riders].filter((r) => !trayIds.has(r.id)).sort((a, b) => a.square - b.square || a.lane - b.lane);
         sorted.forEach((r) => {
           const x = laneToScreenX(r.lane, g);
           const baseY = squareToScreenY(r.square);
           if (baseY < -g.radius * 2 || baseY > g.h + g.radius * 2) return;
-
           const isSel = r.id === selectedRiderId;
           const y = isSel ? baseY - 1.5 : baseY;
-          roadCtx.save();
 
+          roadCtx.save();
+          if (r.ghost) {
+            roadCtx.globalAlpha = 0.22;
+          }
           roadCtx.beginPath();
           roadCtx.arc(x, baseY + (isSel ? 2.4 : 1.4), g.radius * (isSel ? 1.01 : 0.99), 0, Math.PI * 2);
           roadCtx.fillStyle = isSel ? 'rgba(0,0,0,0.68)' : 'rgba(0,0,0,0.5)';
@@ -785,7 +859,7 @@
           roadCtx.fillStyle = 'rgb(86, 87, 88)';
           roadCtx.fill();
           roadCtx.lineWidth = 1.2;
-          roadCtx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+          roadCtx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
           roadCtx.stroke();
 
           const innerR = g.radius * 0.89;
@@ -814,7 +888,6 @@
           roadCtx.arc(x, y, innerR, 0, Math.PI * 2);
           roadCtx.fillStyle = sheen;
           roadCtx.fill();
-
           roadCtx.restore();
         });
       }
@@ -829,18 +902,15 @@
         }
         minimapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         minimapCtx.clearRect(0, 0, w, h);
-
         SEGMENTS.forEach((seg) => {
           const y1 = h - (seg.end / MAX_SQUARE) * h;
           const y2 = h - (seg.start / MAX_SQUARE) * h;
           minimapCtx.fillStyle = seg.roadBg;
           minimapCtx.fillRect(0, y1, w, y2 - y1);
         });
-
         const metaY = h - (TOTAL_SQUARES / MAX_SQUARE) * h;
         minimapCtx.fillStyle = '#fbbf24';
         minimapCtx.fillRect(0, metaY - 1, w, 2);
-
         state.riders.forEach((r) => {
           const rx = ((r.lane + 0.5) / PLAYABLE_LANES) * w;
           const ry = h - (r.square / MAX_SQUARE) * h;
@@ -848,11 +918,6 @@
           minimapCtx.arc(rx, ry, r.id === selectedRiderId ? 3.5 : 2.5, 0, Math.PI * 2);
           minimapCtx.fillStyle = r.color || DEFAULT_MAILLOT;
           minimapCtx.fill();
-          if (r.id === selectedRiderId) {
-            minimapCtx.strokeStyle = '#fbbf24';
-            minimapCtx.lineWidth = 1;
-            minimapCtx.stroke();
-          }
         });
       }
 
@@ -867,136 +932,132 @@
         }
         roadCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const visibleSquares = h / sqHeight;
-        const minScroll = 0;
-        const maxScroll = Math.max(0, MAX_SQUARE - visibleSquares + 1.5);
-        scrollSquare = Math.max(minScroll, Math.min(maxScroll, scrollSquare));
+        scrollSquare = Math.max(0, Math.min(Math.max(0, MAX_SQUARE - visibleSquares + 1.5), scrollSquare));
         const g = getGeometry();
         drawRoad(g);
         drawRiders(g);
         drawMinimap();
       }
 
-      // ==================== CLASIFICACIÓN ====================
-      function recordRiderFinish(rider) {
-        if (!rider || rider.square < TOTAL_SQUARES) return;
-        if (!Array.isArray(state.finishOrder)) state.finishOrder = [];
-        if (state.finishOrder.some((f) => f.riderId === rider.id)) return;
-        const round = Number(state.finishRound) || 0;
-        const finishSq = Math.min(MAX_SQUARE, Math.max(TOTAL_SQUARES, rider.square));
-        const rawTime = (round * 6) + (MAX_SQUARE - finishSq);
-        state.finishOrder.push({ riderId: rider.id, round, finishSq, rawTime });
-      }
-
+      // ==================== CLASIFICACIÓN Y CSV ====================
       function computeStageClassification() {
-        const finished = Array.isArray(state.finishOrder) ? state.finishOrder : [];
-        const finishedIds = new Set(finished.map((f) => f.riderId));
-        const results = [];
-
-        if (finished.length > 0) {
-          const sortedFinished = [...finished].sort((a, b) => a.rawTime - b.rawTime || b.finishSq - a.finishSq);
-          const baseTime = sortedFinished[0].rawTime;
-          sortedFinished.forEach((entry, idx) => {
-            const rider = state.riders.find((r) => r.id === entry.riderId);
-            if (!rider) return;
-            results.push({
-              pos: idx + 1,
-              rider,
-              timeLost: Math.max(0, entry.rawTime - baseTime),
-              finished: true,
-              round: entry.round,
-              finishSq: entry.finishSq
-            });
+        const orderMap = new Map();
+        (state.finishOrder || []).forEach((entry, idx) => {
+          orderMap.set(entry.riderId, {
+            index: idx,
+            round: Number(entry.round) || 0,
+            finishSq: Number(entry.finishSq) || TOTAL_SQUARES
           });
-          const pending = state.riders
-            .filter((r) => !finishedIds.has(r.id))
-            .sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
-          const maxRaw = sortedFinished[sortedFinished.length - 1].rawTime;
-          let prevSq = pending.length ? pending[0].square : 0;
-          let pendingGap = 0;
-          pending.forEach((rider, idx) => {
-            if (idx > 0) {
-              const gap = prevSq - rider.square;
-              if (gap > 1) pendingGap += gap;
-            }
-            results.push({
-              pos: results.length + 1,
-              rider,
-              timeLost: Math.max(0, (maxRaw - baseTime) + pendingGap),
-              finished: false
-            });
-            prevSq = rider.square;
-          });
-          return results;
-        }
+        });
 
-        const sorted = [...state.riders].sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
+        const sorted = [...state.riders].sort((a, b) => {
+          const fa = orderMap.get(a.id);
+          const fb = orderMap.get(b.id);
+          if (fa && fb) {
+            return (fa.round - fb.round) || (fb.finishSq - fa.finishSq) || (fa.index - fb.index) || (a.lane - b.lane);
+          }
+          if (fa) return -1;
+          if (fb) return 1;
+          return (b.square - a.square) || (a.lane - b.lane);
+        });
+
         if (sorted.length === 0) return [];
-        let currentGroupTime = 0;
-        let prevSq = sorted[0].square;
+        const results = [];
+        let currentTime = 0;
+
+        // Referencia de ronda de cada corredor (si no entró en meta, usa la ronda actual)
+        const getRound = (rider) => {
+          const info = orderMap.get(rider.id);
+          return info ? info.round : (Number(state.finishRound) || 0);
+        };
+
+        // Casilla efectiva para comparar dentro de la misma ronda
+        const getSq = (rider) => {
+          const info = orderMap.get(rider.id);
+          return info ? info.finishSq : rider.square;
+        };
+
+        // Comprueba si hay algún corredor en la casilla 100 en una ronda dada
+        const has100InRound = (round) => {
+          const inOrder = (state.finishOrder || []).some((e) => e.round === round && e.finishSq === TOTAL_SQUARES);
+          const onRoad = state.riders.some((r) => r.square === TOTAL_SQUARES && (Number(state.finishRound) || 0) === round);
+          return inOrder || onRoad;
+        };
+
+        // Posición lineal global para sumar filas/casillas + rondas sin que 0, 6, 12, 18 aplasten las filas:
+        // Cada ronda equivale a 6 segundos base, pero dentro de la misma ronda cada fila de retraso
+        // respecto al líder de esa ronda suma +1s (salvo 0-1 casilla de distancia o cadena pegada a 100).
+        // Posición lineal global para sumar filas/casillas + rondas:
+        // Cada ronda suma +6s base, y dentro de cada ronda se suman los segundos por fila
+        // de diferencia (0 o 1 casilla = mt, salvo cadena pegada a meta en 100).
+        const leaderRound = getRound(sorted[0]);
+        const leaderSq = getSq(sorted[0]);
+
+        const getGlobalFinishScore = (rider) => {
+          const r = getRound(rider);
+          const sq = getSq(rider);
+          if (r === leaderRound) {
+            return Math.max(0, leaderSq - sq);
+          }
+          // Rondas posteriores al ganador: +6s por cada ronda + distancia desde 105 (105=+0, 104=+1, 103=+2, 100=+5)
+          return ((r - leaderRound) * 6) + Math.max(0, MAX_SQUARE - sq);
+        };
 
         sorted.forEach((rider, idx) => {
-          if (idx > 0) {
-            const gap = prevSq - rider.square;
-            if (gap > 1) currentGroupTime += gap;
+          if (idx === 0) {
+            currentTime = 0;
+          } else {
+            const prevRider = sorted[idx - 1];
+            const prevRound = getRound(prevRider);
+            const currRound = getRound(rider);
+            const prevSq = getSq(prevRider);
+            const currSq = getSq(rider);
+
+            const roundDiff = Math.max(0, currRound - prevRound);
+            const prevInfo = orderMap.get(prevRider.id);
+            const currInfo = orderMap.get(rider.id);
+
+            // Cadena pegada a meta (99, 98, 97... detrás de un 100 en la misma ronda) -> mt
+            const prevAt100 = prevSq === TOTAL_SQUARES && (prevInfo ? true : (Number(state.finishRound) || 0) === prevRound);
+            const currPegadoMeta = !currInfo && currSq < TOTAL_SQUARES && has100InRound(currRound) && (TOTAL_SQUARES - currSq) <= 3;
+
+            const currScore = getGlobalFinishScore(rider);
+            const prevScore = getGlobalFinishScore(prevRider);
+            const scoreGap = Math.max(0, currScore - prevScore);
+
+            if (roundDiff === 0 && prevAt100 && currPegadoMeta) {
+              // Mismo tiempo (mt)
+            } else if (roundDiff === 0 && scoreGap <= 1) {
+              // 0 o 1 casilla de diferencia en la misma ronda -> mt
+            } else {
+              currentTime = Math.max(currentTime + (scoreGap > 1 ? scoreGap : 0), currScore);
+            }
           }
-          results.push({ pos: idx + 1, rider, timeLost: currentGroupTime, finished: false });
-          prevSq = rider.square;
+
+          results.push({ pos: idx + 1, rider, timeLost: currentTime, isWinner: idx === 0 });
         });
         return results;
       }
 
       function renderStandings() {
         const container = document.getElementById('standingsList');
-        if (!container) return;
-
-        const badge = document.getElementById('finishRoundBadge');
-        if (badge) badge.textContent = `Meta · Ronda ${Number(state.finishRound) || 0} (+${(Number(state.finishRound) || 0) * 6}s)`;
-
-        const trayList = document.getElementById('finishTrayList');
-        const trayCount = document.getElementById('finishTrayCount');
-        const finished = Array.isArray(state.finishOrder) ? [...state.finishOrder] : [];
-        if (trayCount) trayCount.textContent = String(finished.length);
-        if (trayList) {
-          if (finished.length === 0) {
-            trayList.innerHTML = '<span class="text-[10px] text-slate-400">Sin llegadas todavía</span>';
-          } else {
-            const sortedF = finished.sort((a, b) => a.rawTime - b.rawTime || b.finishSq - a.finishSq);
-            const baseT = sortedF[0].rawTime;
-            trayList.innerHTML = sortedF.map((entry, idx) => {
-              const rider = state.riders.find((r) => r.id === entry.riderId);
-              if (!rider) return '';
-              const rel = Math.max(0, entry.rawTime - baseT);
-              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-900 border border-emerald-500/40 text-[10px] text-slate-100">
-                <span class="w-2.5 h-2.5 rounded-full border border-white/60" style="background:${rider.color || DEFAULT_MAILLOT}"></span>
-                <b class="text-emerald-300">${idx + 1}.</b> ${rider.name}
-                <span class="font-mono text-[9px] text-slate-400">${formatTime(rel)}</span>
-              </span>`;
-            }).join('');
-          }
-        }
-
         container.innerHTML = '';
-
         if (standingsView === 'stage') {
           computeStageClassification().forEach((row) => {
             const el = document.createElement('div');
             el.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px]';
-            const tag = row.finished ? `<span class="text-[9px] text-emerald-400 font-bold">🏁R${row.round}</span>` : '';
             el.innerHTML = `
               <div class="flex items-center gap-2 min-w-0">
                 <span class="w-5 text-right font-bold text-amber-400">${row.pos}.</span>
                 <span class="w-3 h-3 rounded-full shrink-0 border border-white/60" style="background:${row.rider.color || DEFAULT_MAILLOT}"></span>
                 <span class="truncate font-semibold">${row.rider.name}</span>
-                ${tag}
               </div>
-              <span class="font-mono text-[10px] text-slate-300 shrink-0">${formatTime(row.timeLost)}</span>
+              <span class="font-mono text-[10px] text-slate-300 shrink-0">${row.isWinner ? '-' : formatTime(row.timeLost)}</span>
             `;
             container.appendChild(el);
           });
         } else {
-          const rows = [...state.riders]
-            .map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 }))
-            .sort((a, b) => a.total - b.total);
+          const rows = [...state.riders].map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 })).sort((a, b) => a.total - b.total);
           const leader = rows.length ? rows[0].total : 0;
           rows.forEach((row, idx) => {
             const el = document.createElement('div');
@@ -1007,38 +1068,32 @@
                 <span class="w-3 h-3 rounded-full shrink-0 border border-white/60" style="background:${row.rider.color || DEFAULT_MAILLOT}"></span>
                 <span class="truncate font-semibold">${row.rider.name}</span>
               </div>
-              <span class="font-mono text-[10px] text-slate-300 shrink-0">${idx === 0 ? formatTotalTime(row.total) : formatTime(row.total - leader)}</span>
+              <span class="font-mono text-[10px] text-slate-300 shrink-0">${idx === 0 ? '-' : formatTime(row.total - leader)}</span>
             `;
             container.appendChild(el);
           });
         }
       }
 
-      function compressImage(file, maxW, maxH, quality) {
-        return new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              let w = img.width;
-              let h = img.height;
-              const ratio = Math.min(maxW / w, maxH / h, 1);
-              w = Math.round(w * ratio);
-              h = Math.round(h * ratio);
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL('image/jpeg', quality));
-            };
-            img.src = e.target.result;
+      function buildStandingsRowsForExport() {
+        if (standingsView === 'stage') {
+          const rows = computeStageClassification();
+          return {
+            title: `${MODES[state.mode].name}_Etapa_${state.stageNumber}`,
+            headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
+            data: rows.map((row) => [row.pos, row.rider.name, row.rider.team || '', row.isWinner ? '-' : formatTime(row.timeLost)])
           };
-          reader.readAsDataURL(file);
-        });
+        }
+        const rows = [...state.riders].map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 })).sort((a, b) => a.total - b.total);
+        const leader = rows.length ? rows[0].total : 0;
+        return {
+          title: `${MODES[state.mode].name}_General_Etapa_${state.stageNumber}`,
+          headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
+          data: rows.map((row, idx) => [idx + 1, row.rider.name, row.rider.team || '', idx === 0 ? '-' : formatTime(row.total - leader)])
+        };
       }
 
-      // ==================== UI ====================
+      // ==================== UI & ACCIONES ====================
       function renderRidersList() {
         const container = document.getElementById('ridersList');
         container.innerHTML = '';
@@ -1050,19 +1105,29 @@
           }`;
           card.innerHTML = `
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-5 h-5 rounded-full border border-white/70 shrink-0" style="background:${r.color || DEFAULT_MAILLOT}"></span>
+              <span class="w-5 h-5 rounded-full border border-white/70 shrink-0 ${r.ghost ? 'opacity-30' : ''}" style="background:${r.color || DEFAULT_MAILLOT}"></span>
               <div class="min-w-0">
-                <div class="text-xs font-semibold truncate">${r.role === 'lider' ? '★ ' : ''}${r.name}</div>
+                <div class="text-xs font-semibold truncate ${r.ghost ? 'opacity-50 line-through' : ''}">${r.role === 'lider' ? '★ ' : ''}${r.name}</div>
                 <div class="text-[10px] text-slate-400 truncate">${r.team || 'Equipo'} · Cas. ${r.square} · F${r.lane + 1}</div>
               </div>
             </div>
-            <button data-edit="${r.id}" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold shrink-0">Editar</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-ghost="${r.id}" type="button" title="${r.ghost ? 'Mostrar chapa' : 'Hacer chapa transparente'}" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold">${r.ghost ? '🚫' : '👁️'}</button>
+              <button data-edit="${r.id}" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold">Editar</button>
+            </div>
           `;
           card.addEventListener('click', (e) => {
-            if (e.target.dataset.edit) {
-              openEditModal(Number(e.target.dataset.edit));
+            if (e.target.dataset.ghost) {
+              const target = state.riders.find((x) => x.id === Number(e.target.dataset.ghost));
+              if (target) {
+                target.ghost = !target.ghost;
+                saveLocal();
+                renderRidersList();
+                drawAll();
+              }
               return;
             }
+            if (e.target.dataset.edit) return openEditModal(Number(e.target.dataset.edit));
             selectedRiderId = r.id;
             syncDiceUI();
             renderRidersList();
@@ -1076,32 +1141,28 @@
         document.getElementById('diceFace').textContent = state.diceValue;
         const sel = state.riders.find((r) => r.id === selectedRiderId);
         document.getElementById('selectedRiderLabel').textContent = sel ? `${sel.name} (c.${sel.square})` : 'Elige una chapa';
-        const bar = document.getElementById('diceHistoryBar');
-        bar.innerHTML = state.diceHistory.slice(-6).map((v) => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-bold">${v}</span>`).join('');
+        document.getElementById('diceHistoryBar').innerHTML = state.diceHistory.slice(-6).map((v) => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-bold">${v}</span>`).join('');
       }
 
       function syncSceneryUI() {
         document.querySelectorAll('.seg-btn').forEach((btn) => {
           const active = Number(btn.dataset.seg) === activeSegmentIdx;
-          btn.className = `seg-btn py-1.5 rounded-lg font-bold text-[10px] ${
-            active ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'
-          }`;
+          btn.className = `seg-btn py-1.5 rounded-lg font-bold text-[10px] ${active ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
         });
         const tex = state.scenery[activeSegmentIdx] || {};
-        document.getElementById('sceneryPreviewStatus').textContent =
-          `Izq: ${tex.left ? 'OK' : 'Defecto'} · Carret.: ${tex.road ? 'OK' : 'Defecto'} · Der: ${tex.right ? 'OK' : 'Defecto'}`;
+        document.getElementById('sceneryPreviewStatus').textContent = `Izq: ${tex.left ? 'OK' : 'Defecto'} · Carret.: ${tex.road ? 'OK' : 'Defecto'} · Der: ${tex.right ? 'OK' : 'Defecto'}`;
       }
 
       function syncAllUI() {
         document.getElementById('headerModeName').textContent = MODES[state.mode].name;
         document.getElementById('stageBadge').textContent = `Etapa ${state.stageNumber}`;
         syncDiceUI();
+        renderFinishTray();
         renderRidersList();
         renderStandings();
         syncSceneryUI();
       }
 
-      // ==================== DADO Y MOVIMIENTO AUTOMÁTICO ====================
       function isOccupied(sq, lane, excludeId) {
         return state.riders.some((r) => r.id !== excludeId && r.square === sq && r.lane === lane);
       }
@@ -1117,40 +1178,20 @@
         return { square: 0, lane: 0 };
       }
 
-      function getTeamLeaderForGregario(greg) {
-        if (!greg || greg.role !== 'gregario') return null;
-        return state.riders.find((r) => r.team === greg.team && r.role === 'lider' && r.id !== greg.id) || null;
-      }
-
       function animateMoveRider(rider, steps) {
         if (isAnimatingMove || steps <= 0) return;
         isAnimatingMove = true;
-        rider.lastPreRollSquare = rider.square;
-        const preLeader = getTeamLeaderForGregario(rider);
-        rider.lastPreRollCanGive = Boolean(preLeader && Math.abs(preLeader.square - rider.square) <= 1);
-
+        recordPreRollContact(rider);
         const targetSq = Math.min(MAX_SQUARE, rider.square + steps);
         const dest = findBestSlotLeftToRight(targetSq, rider.id);
-        const finalSteps = dest.square - rider.square;
-
-        if (finalSteps <= 0) {
-          rider.lane = dest.lane;
-          isAnimatingMove = false;
-          recordRiderFinish(rider);
-          saveLocal();
-          syncAllUI();
-          drawAll();
-          showToast('Casillas ocupadas: la chapa se queda en su sitio');
-          return;
-        }
-
         let currentSq = rider.square;
+
         const stepTick = () => {
           if (currentSq >= dest.square) {
             rider.square = dest.square;
             rider.lane = dest.lane;
+            if (rider.square >= TOTAL_SQUARES) registerFinish(rider, rider.square);
             isAnimatingMove = false;
-            recordRiderFinish(rider);
             saveLocal();
             syncAllUI();
             drawAll();
@@ -1159,12 +1200,8 @@
           currentSq += 1;
           rider.square = currentSq;
           if (currentSq === dest.square) rider.lane = dest.lane;
-          const y = squareToScreenY(rider.square);
-          if (y < 90 || y > roadCanvas.clientHeight - 90) {
-            scrollSquare = Math.max(0, rider.square - 4);
-          }
           drawAll();
-          setTimeout(stepTick, 130);
+          setTimeout(stepTick, 120);
         };
         stepTick();
       }
@@ -1174,30 +1211,64 @@
         state.diceValue = val;
         state.diceHistory.push(val);
         if (state.diceHistory.length > 30) state.diceHistory.shift();
-
         const btn = document.getElementById('btnRollDice');
         btn.classList.remove('dice-rolling');
         void btn.offsetWidth;
         btn.classList.add('dice-rolling');
-
+        const rider = state.riders.find((r) => r.id === selectedRiderId);
+        if (rider) recordPreRollContact(rider);
         syncDiceUI();
         saveLocal();
-
-        if (autoMove) {
-          const rider = state.riders.find((r) => r.id === selectedRiderId);
-          if (rider) animateMoveRider(rider, val);
-        } else {
-          const rider = state.riders.find((r) => r.id === selectedRiderId);
-          if (rider) {
-            rider.lastPreRollSquare = rider.square;
-            const preLeader = getTeamLeaderForGregario(rider);
-            rider.lastPreRollCanGive = Boolean(preLeader && Math.abs(preLeader.square - rider.square) <= 1);
-          }
-        }
+        if (autoMove && rider) animateMoveRider(rider, val);
       }
 
       document.getElementById('btnRollDice').addEventListener('click', () => rollDice(document.getElementById('chkAutoMove').checked));
       document.getElementById('btnRollOnly').addEventListener('click', () => rollDice(false));
+
+      document.getElementById('btnAddFinishRound').addEventListener('click', () => {
+        state.finishRound = (Number(state.finishRound) || 0) + 1;
+        saveLocal();
+        syncAllUI();
+        showToast(`Ronda de meta ${state.finishRound} (+${state.finishRound * 6}s)`);
+      });
+
+      document.getElementById('btnClearFinishZone').addEventListener('click', () => {
+        const currentRound = Number(state.finishRound) || 0;
+        const trayIds = new Set((state.finishOrder || []).filter((e) => e.inTray).map((e) => e.riderId));
+        const hasLineCrossedAt100 =
+          state.riders.some((r) => !trayIds.has(r.id) && r.square >= TOTAL_SQUARES) ||
+          (state.finishOrder || []).some((e) => e.round === currentRound && e.finishSq >= TOTAL_SQUARES);
+
+        // Construye el conjunto de casillas pegadas sin huecos desde la 99 hacia atrás (99, 98, 97...)
+        const connectedBehindSquares = new Set();
+        if (hasLineCrossedAt100) {
+          let cursorSq = TOTAL_SQUARES - 1;
+          while (cursorSq >= 0) {
+            const ridersAtSq = state.riders.filter((r) => !trayIds.has(r.id) && r.square === cursorSq);
+            if (!ridersAtSq.length) break;
+            connectedBehindSquares.add(cursorSq);
+            cursorSq -= 1;
+          }
+        }
+
+        const toMove = state.riders.filter((r) => {
+          if (trayIds.has(r.id)) return false;
+          if (r.square >= TOTAL_SQUARES) return true;
+          if (connectedBehindSquares.has(r.square)) return true;
+          return false;
+        });
+
+        if (!toMove.length) return showToast('No hay chapas en ≥100');
+        toMove.forEach((r) => {
+          registerFinish(r, r.square);
+          const entry = state.finishOrder.find((e) => e.riderId === r.id);
+          if (entry) entry.inTray = true;
+        });
+        saveLocal();
+        syncAllUI();
+        drawAll();
+        showToast(`${toMove.length} chapa(s) enviadas a la bandeja de meta`);
+      });
 
       const giveModal = document.getElementById('giveRollModal');
       const giveAmountInput = document.getElementById('inputGiveAmount');
@@ -1206,29 +1277,22 @@
         const greg = state.riders.find((r) => r.id === selectedRiderId);
         const leader = getTeamLeaderForGregario(greg);
         if (!greg || !leader) return;
-        const maxGive = Math.max(0, state.diceValue);
-        const give = Math.max(0, Math.min(maxGive, Number(giveAmountInput.value) || 0));
-        const keep = maxGive - give;
-        document.getElementById('giveRollPreview').textContent =
-          `Reparto: ${leader.name} +${give} casillas · ${greg.name} +${keep} casillas`;
+        const give = Math.max(0, Math.min(state.diceValue, Number(giveAmountInput.value) || 0));
+        document.getElementById('giveRollPreview').textContent = `Reparto: ${leader.name} +${give} · ${greg.name} +${state.diceValue - give}`;
       }
 
       giveAmountInput.addEventListener('input', updateGiveRollPreview);
       document.getElementById('btnCloseGiveRoll').addEventListener('click', () => giveModal.classList.add('hidden'));
-      document.getElementById('btnOpenGiveRoll').addEventListener('click', () => {
+      document.getElementById('btnOpenGiveRoll')?.addEventListener('click', () => {
         const greg = state.riders.find((r) => r.id === selectedRiderId);
-        if (!greg || greg.role !== 'gregario') return showToast('Selecciona un gregario para ceder su tirada');
+        if (!greg || greg.role !== 'gregario') return showToast('Selecciona un gregario');
         const leader = getTeamLeaderForGregario(greg);
-        if (!leader) return showToast('Este equipo no tiene un líder asignado');
-        const refSquare = typeof greg.lastPreRollSquare === 'number' ? greg.lastPreRollSquare : greg.square;
-        const canGive = typeof greg.lastPreRollCanGive === 'boolean'
-          ? greg.lastPreRollCanGive
-          : (Math.abs(leader.square - refSquare) <= 1);
-        if (!canGive) return showToast('El gregario debía estar en contacto con su líder antes de tirar (0 o 1 casilla)');
-        const maxGive = Math.max(0, state.diceValue);
-        giveAmountInput.max = String(maxGive);
-        giveAmountInput.value = String(Math.floor(maxGive / 2));
-        document.getElementById('giveRollInfo').textContent = `${greg.name} cede parte de su dado (${state.diceValue}) a ${leader.name} (${greg.team}).`;
+        if (!leader) return showToast('Este equipo no tiene líder');
+        const hadContact = Boolean(greg.lastPreRollCanGive) || (typeof greg.lastPreRollSquare === 'number' && Math.abs(leader.square - greg.lastPreRollSquare) <= 1);
+        if (!hadContact) return showToast('Debían estar a 0-1 casilla antes de la tirada');
+        giveAmountInput.max = String(state.diceValue);
+        giveAmountInput.value = String(Math.floor(state.diceValue / 2));
+        document.getElementById('giveRollInfo').textContent = `${greg.name} cede parte de su dado (${state.diceValue}) a ${leader.name}.`;
         updateGiveRollPreview();
         giveModal.classList.remove('hidden');
       });
@@ -1240,95 +1304,96 @@
         const give = Math.max(0, Math.min(state.diceValue, Number(giveAmountInput.value) || 0));
         const keep = state.diceValue - give;
         const lDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, leader.square + give), leader.id);
-        leader.square = lDest.square;
-        leader.lane = lDest.lane;
-        recordRiderFinish(leader);
+        leader.square = lDest.square; leader.lane = lDest.lane;
+        if (leader.square >= TOTAL_SQUARES) registerFinish(leader, leader.square);
         const gDest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, greg.square + keep), greg.id);
-        greg.square = gDest.square;
-        greg.lane = gDest.lane;
-        recordRiderFinish(greg);
+        greg.square = gDest.square; greg.lane = gDest.lane;
+        if (greg.square >= TOTAL_SQUARES) registerFinish(greg, greg.square);
         giveModal.classList.add('hidden');
         saveLocal();
         syncAllUI();
         drawAll();
-        showToast(`${leader.name} +${give} · ${greg.name} +${keep}`);
       });
-
-      function getGroupsByGap() {
-        const sorted = [...state.riders].sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
-        const groups = [];
-        sorted.forEach((r) => {
-          if (groups.length === 0) groups.push([r]);
-          else {
-            const lastGroup = groups[groups.length - 1];
-            const minSqInGroup = lastGroup[lastGroup.length - 1].square;
-            if (minSqInGroup - r.square >= 2) groups.push([r]);
-            else lastGroup.push(r);
-          }
-        });
-        return groups;
-      }
 
       document.getElementById('btnGroupRoll').addEventListener('click', () => {
         if (isAnimatingMove) return;
-        const groups = getGroupsByGap();
-        const rolls = [];
-        groups.forEach((group, gIdx) => {
+        const sorted = [...state.riders].sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
+        let idx = 0;
+        const tick = () => {
+          if (idx >= sorted.length) {
+            saveLocal();
+            syncAllUI();
+            drawAll();
+            return;
+          }
+          const r = sorted[idx++];
+          if (r.square >= TOTAL_SQUARES) {
+            tick();
+            return;
+          }
           const val = Math.floor(Math.random() * 6) + 1;
-          rolls.push(`G${gIdx + 1}:${val}`);
-          group.sort((a, b) => (b.square - a.square) || (a.lane - b.lane));
-          group.forEach((r) => {
-            const dest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, r.square + val), r.id);
-            r.square = dest.square;
-            r.lane = dest.lane;
-            recordRiderFinish(r);
-          });
-        });
-        saveLocal();
-        syncAllUI();
-        drawAll();
-        showToast(`Tirada grupal → ${rolls.join(' · ')}`);
+          state.diceValue = val;
+          state.diceHistory.push(val);
+          if (state.diceHistory.length > 30) state.diceHistory.shift();
+          recordPreRollContact(r);
+          const dest = findBestSlotLeftToRight(Math.min(MAX_SQUARE, r.square + val), r.id);
+          r.square = dest.square;
+          r.lane = dest.lane;
+          if (r.square >= TOTAL_SQUARES) registerFinish(r, r.square);
+          syncDiceUI();
+          drawAll();
+          setTimeout(tick, 140);
+        };
+        tick();
       });
 
-      // ==================== DRAG & DROP DEL WIDGET DEL DADO ====================
+      // Drag dado flotante y bandeja de meta flotante
       (function initDraggableDice() {
         const diceEl = document.getElementById('floatingDice');
         const handle = document.getElementById('diceDragHandle');
         const container = document.getElementById('canvasContainer');
-        let draggingDice = false;
-        let offsetX = 0;
-        let offsetY = 0;
-
+        let draggingDice = false, offsetX = 0, offsetY = 0;
         handle.addEventListener('pointerdown', (e) => {
           draggingDice = true;
           const rect = diceEl.getBoundingClientRect();
-          offsetX = e.clientX - rect.left;
-          offsetY = e.clientY - rect.top;
+          offsetX = e.clientX - rect.left; offsetY = e.clientY - rect.top;
           handle.setPointerCapture(e.pointerId);
           e.stopPropagation();
         });
-
         handle.addEventListener('pointermove', (e) => {
           if (!draggingDice) return;
           const cRect = container.getBoundingClientRect();
-          let left = e.clientX - cRect.left - offsetX;
-          let top = e.clientY - cRect.top - offsetY;
-          left = Math.max(4, Math.min(cRect.width - diceEl.offsetWidth - 4, left));
-          top = Math.max(4, Math.min(cRect.height - diceEl.offsetHeight - 4, top));
-          diceEl.style.right = 'auto';
-          diceEl.style.bottom = 'auto';
-          diceEl.style.left = `${left}px`;
-          diceEl.style.top = `${top}px`;
-          e.stopPropagation();
+          const left = Math.max(4, Math.min(cRect.width - diceEl.offsetWidth - 4, e.clientX - cRect.left - offsetX));
+          const top = Math.max(4, Math.min(cRect.height - diceEl.offsetHeight - 4, e.clientY - cRect.top - offsetY));
+          diceEl.style.right = 'auto'; diceEl.style.bottom = 'auto';
+          diceEl.style.left = `${left}px`; diceEl.style.top = `${top}px`;
         });
+        handle.addEventListener('pointerup', () => { draggingDice = false; });
 
-        handle.addEventListener('pointerup', (e) => {
-          draggingDice = false;
-          e.stopPropagation();
-        });
+        const trayEl = document.getElementById('finishTray');
+        const trayHandle = document.getElementById('finishTrayDragHandle');
+        let draggingTray = false, tOffX = 0, tOffY = 0;
+        if (trayEl && trayHandle) {
+          trayHandle.addEventListener('pointerdown', (e) => {
+            draggingTray = true;
+            const rect = trayEl.getBoundingClientRect();
+            tOffX = e.clientX - rect.left; tOffY = e.clientY - rect.top;
+            trayHandle.setPointerCapture(e.pointerId);
+            e.stopPropagation();
+          });
+          trayHandle.addEventListener('pointermove', (e) => {
+            if (!draggingTray) return;
+            const cRect = container.getBoundingClientRect();
+            const left = Math.max(4, Math.min(cRect.width - trayEl.offsetWidth - 4, e.clientX - cRect.left - tOffX));
+            const top = Math.max(4, Math.min(cRect.height - trayEl.offsetHeight - 4, e.clientY - cRect.top - tOffY));
+            trayEl.style.left = `${left}px`;
+            trayEl.style.top = `${top}px`;
+          });
+          trayHandle.addEventListener('pointerup', () => { draggingTray = false; });
+        }
       })();
 
-      // ==================== DRAG & DROP + PAN ====================
+      // Drag chapas + bandeja
       function getPointerPos(e) {
         const rect = roadCanvas.getBoundingClientRect();
         return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -1336,11 +1401,11 @@
 
       function hitTestRider(x, y) {
         const g = getGeometry();
+        const trayIds = new Set((state.finishOrder || []).filter((e) => e.inTray).map((e) => e.riderId));
         for (let i = state.riders.length - 1; i >= 0; i--) {
           const r = state.riders[i];
-          const rx = laneToScreenX(r.lane, g);
-          const ry = squareToScreenY(r.square);
-          if (Math.hypot(x - rx, y - ry) <= g.radius + 6) return r;
+          if (trayIds.has(r.id)) continue;
+          if (Math.hypot(x - laneToScreenX(r.lane, g), y - squareToScreenY(r.square)) <= g.radius + 6) return r;
         }
         return null;
       }
@@ -1350,6 +1415,7 @@
         const hit = hitTestRider(pos.x, pos.y);
         if (hit) {
           draggingRiderId = hit.id;
+          draggingStartSq = hit.square;
           selectedRiderId = hit.id;
           syncDiceUI();
           renderRidersList();
@@ -1378,170 +1444,45 @@
         }
       });
 
-      roadCanvas.addEventListener('pointerup', () => {
+      roadCanvas.addEventListener('pointerup', (e) => {
         if (draggingRiderId !== null) {
           const r = state.riders.find((x) => x.id === draggingRiderId);
-          if (r) recordRiderFinish(r);
+          const trayRect = document.getElementById('finishTray').getBoundingClientRect();
+          if (r && e.clientY <= trayRect.bottom + 12) {
+            moveRiderToTray(r.id, draggingStartSq);
+          } else if (r && r.square >= TOTAL_SQUARES) {
+            registerFinish(r, r.square);
+            saveLocal();
+            syncAllUI();
+          } else {
+            saveLocal();
+            syncAllUI();
+          }
           draggingRiderId = null;
-          saveLocal();
-          syncAllUI();
+          draggingStartSq = null;
         }
         isPanning = false;
       });
 
-      roadCanvas.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        scrollSquare -= e.deltaY / (sqHeight * 2.5);
-        drawAll();
-      }, { passive: false });
-
-      roadCanvas.addEventListener('dblclick', (e) => {
-        const hit = hitTestRider(...Object.values(getPointerPos(e)));
-        if (hit) openEditModal(hit.id);
-      });
-
+      roadCanvas.addEventListener('wheel', (e) => { e.preventDefault(); scrollSquare -= e.deltaY / (sqHeight * 2.5); drawAll(); }, { passive: false });
+      roadCanvas.addEventListener('dblclick', (e) => { const p = getPointerPos(e); const hit = hitTestRider(p.x, p.y); if (hit) openEditModal(hit.id); });
       minimapCanvas.addEventListener('pointerdown', (e) => {
         const rect = minimapCanvas.getBoundingClientRect();
-        const ratio = 1 - (e.clientY - rect.top) / rect.height;
-        scrollSquare = Math.max(0, ratio * MAX_SQUARE - 4);
+        scrollSquare = Math.max(0, (1 - (e.clientY - rect.top) / rect.height) * MAX_SQUARE - 4);
         drawAll();
       });
 
-      // ==================== EVENTOS UI ====================
       document.getElementById('btnGoStart').addEventListener('click', () => { scrollSquare = 0; drawAll(); });
-      document.getElementById('btnGoPeloton').addEventListener('click', () => {
-        const avg = state.riders.reduce((a, r) => a + r.square, 0) / state.riders.length;
-        scrollSquare = Math.max(0, avg - 4);
-        drawAll();
-      });
+      document.getElementById('btnGoPeloton').addEventListener('click', () => { scrollSquare = Math.max(0, state.riders.reduce((a, r) => a + r.square, 0) / state.riders.length - 4); drawAll(); });
       document.getElementById('btnGoFinish').addEventListener('click', () => { scrollSquare = Math.max(0, TOTAL_SQUARES - 6); drawAll(); });
       document.getElementById('btnZoomIn').addEventListener('click', () => { sqHeight = Math.min(110, sqHeight + 8); drawAll(); });
       document.getElementById('btnZoomOut').addEventListener('click', () => { sqHeight = Math.max(44, sqHeight - 8); drawAll(); });
 
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach((b) => {
-            b.className = 'tab-btn py-2.5 text-slate-400 hover:text-slate-200 border-b-2 border-transparent';
-          });
-          btn.className = 'tab-btn py-2.5 text-amber-400 border-b-2 border-amber-400 bg-slate-800/60';
-          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-          document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
-          if (btn.dataset.tab === 'standings') renderStandings();
-        });
-      });
-
-      document.getElementById('btnSubStage').addEventListener('click', () => {
-        standingsView = 'stage';
-        document.getElementById('btnSubStage').className = 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs';
-        document.getElementById('btnSubGC').className = 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
-        renderStandings();
-      });
-      document.getElementById('btnSubGC').addEventListener('click', () => {
-        standingsView = 'gc';
-        document.getElementById('btnSubGC').className = 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs';
-        document.getElementById('btnSubStage').className = 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
-        renderStandings();
-      });
-
-      document.getElementById('btnNextFinishRound').addEventListener('click', () => {
-        state.finishRound = (Number(state.finishRound) || 0) + 1;
-        saveLocal();
-        renderStandings();
-        showToast(`Ronda de meta ${state.finishRound} (+${state.finishRound * 6}s base)`);
-      });
-
-      document.getElementById('btnFinishAndSaveStage').addEventListener('click', () => {
-        computeStageClassification().forEach((row) => {
-          state.gcTimes[row.rider.id] = (state.gcTimes[row.rider.id] || 0) + row.timeLost;
-        });
-        state.stageNumber += 1;
-        state.finishRound = 0;
-        state.finishOrder = [];
-        state.riders.forEach((r, idx) => {
-          r.lane = idx % PLAYABLE_LANES;
-          r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
-        });
-        scrollSquare = 0;
-        standingsView = 'gc';
-        saveLocal();
-        syncAllUI();
-        drawAll();
-        showToast(`Etapa guardada. Comienza la Etapa ${state.stageNumber}`);
-      });
-
-      document.getElementById('btnResetGC').addEventListener('click', () => {
-        state.gcTimes = {};
-        state.stageNumber = 1;
-        saveLocal();
-        syncAllUI();
-        showToast('Clasificación General reiniciada');
-      });
-
-      function buildStandingsRowsForExport() {
-        if (standingsView === 'stage') {
-          const rows = computeStageClassification();
-          return {
-            title: `${MODES[state.mode].name}_Etapa_${state.stageNumber}`,
-            headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
-            data: rows.map((row) => [row.pos, row.rider.name, row.rider.team || '', formatTime(row.timeLost)])
-          };
-        }
-        const rows = [...state.riders].map((r) => ({ rider: r, total: state.gcTimes[r.id] || 0 })).sort((a, b) => a.total - b.total);
-        const leader = rows.length ? rows[0].total : 0;
-        return {
-          title: `${MODES[state.mode].name}_General_Etapa_${state.stageNumber}`,
-          headers: ['Posición', 'Ciclista', 'Equipo', 'Tiempo'],
-          data: rows.map((row, idx) => [idx + 1, row.rider.name, row.rider.team || '', idx === 0 ? formatTotalTime(row.total) : formatTime(row.total - leader)])
-        };
-      }
-
-      document.getElementById('btnCopySheets').addEventListener('click', () => {
-        const exp = buildStandingsRowsForExport();
-        const tsv = [exp.headers.join('\t'), ...exp.data.map((r) => r.join('\t'))].join('\n');
-        const ta = document.createElement('textarea');
-        ta.value = tsv;
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast('Tabla copiada: pega con Ctrl+V en Google Hojas');
-        } catch (_) {
-          showToast('No se pudo copiar; usa CSV Hojas');
-        }
-        document.body.removeChild(ta);
-      });
-
-      document.getElementById('btnExportCsv').addEventListener('click', () => {
-        const exp = buildStandingsRowsForExport();
-        const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const csv = [exp.headers.map(escapeCsv).join(';'), ...exp.data.map((r) => r.map(escapeCsv).join(';'))].join('\r\n');
-        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${exp.title}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('CSV descargado por columnas (Posición, Ciclista, Equipo, Tiempo)');
-      });
-
-      document.getElementById('btnResetPositions').addEventListener('click', () => {
-        state.finishRound = 0;
-        state.finishOrder = [];
-        state.riders.forEach((r, idx) => {
-          r.lane = idx % PLAYABLE_LANES;
-          r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
-        });
-        scrollSquare = 0;
-        saveLocal();
-        syncAllUI();
-        drawAll();
-        showToast('Ciclistas colocados en la salida');
-      });
-
+      // Portada y menú de época / competición
       function updateEraButtons() {
         const actBtn = document.getElementById('btnEraActual');
         const retBtn = document.getElementById('btnEraRetro');
+        if (!actBtn || !retBtn) return;
         actBtn.className = `era-btn py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider ${
           selectedEra === 'actual' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'
         }`;
@@ -1550,26 +1491,33 @@
         }`;
       }
 
-      document.getElementById('btnStartFromCover').addEventListener('click', () => {
-        document.getElementById('coverScreen').classList.add('hidden');
+      document.getElementById('btnStartFromCover')?.addEventListener('click', () => {
+        document.getElementById('coverScreen')?.classList.add('hidden');
         selectedEra = MODES[state.mode]?.era || 'actual';
         updateEraButtons();
-        document.getElementById('menuModal').classList.remove('hidden');
+        document.getElementById('menuModal')?.classList.remove('hidden');
       });
-      document.getElementById('btnEraActual').addEventListener('click', () => {
+
+      document.getElementById('btnEraActual')?.addEventListener('click', () => {
         selectedEra = 'actual';
         updateEraButtons();
       });
-      document.getElementById('btnEraRetro').addEventListener('click', () => {
+
+      document.getElementById('btnEraRetro')?.addEventListener('click', () => {
         selectedEra = 'retro';
         updateEraButtons();
       });
-      document.getElementById('btnOpenMenu').addEventListener('click', () => {
+
+      document.getElementById('btnOpenMenu')?.addEventListener('click', () => {
         selectedEra = MODES[state.mode]?.era || 'actual';
         updateEraButtons();
-        document.getElementById('menuModal').classList.remove('hidden');
+        document.getElementById('menuModal')?.classList.remove('hidden');
       });
-      document.getElementById('btnCloseMenu').addEventListener('click', () => document.getElementById('menuModal').classList.add('hidden'));
+
+      document.getElementById('btnCloseMenu')?.addEventListener('click', () => {
+        document.getElementById('menuModal')?.classList.add('hidden');
+      });
+
       document.querySelectorAll('.mode-card').forEach((card) => {
         card.addEventListener('click', () => {
           const fullMode = `${selectedEra}_${card.dataset.mode}`;
@@ -1583,10 +1531,126 @@
           try { localStorage.setItem(ACTIVE_MODE_KEY, state.mode); } catch (_) {}
           syncAllUI();
           drawAll();
-          document.getElementById('menuModal').classList.add('hidden');
-          showToast(`${MODES[state.mode].name} cargado (18 ciclistas independientes)`);
+          document.getElementById('menuModal')?.classList.add('hidden');
+          showToast(`${MODES[state.mode].name} cargado`);
         });
       });
+
+      // Clasificación: Etapa / General, Guardar etapa, CSV y Copiar Hojas
+      function syncStandingsButtons() {
+        const subStage = document.getElementById('btnSubStage');
+        const subGC = document.getElementById('btnSubGC');
+        if (!subStage || !subGC) return;
+        subStage.className = standingsView === 'stage'
+          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs'
+          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
+        subGC.className = standingsView === 'gc'
+          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs'
+          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
+      }
+
+      document.getElementById('btnSubStage')?.addEventListener('click', () => {
+        standingsView = 'stage';
+        syncStandingsButtons();
+        renderStandings();
+      });
+
+      document.getElementById('btnSubGC')?.addEventListener('click', () => {
+        standingsView = 'gc';
+        syncStandingsButtons();
+        renderStandings();
+      });
+
+      document.getElementById('btnFinishAndSaveStage')?.addEventListener('click', () => {
+        computeStageClassification().forEach((row) => {
+          state.gcTimes[row.rider.id] = (state.gcTimes[row.rider.id] || 0) + row.timeLost;
+        });
+        state.stageNumber += 1;
+        state.finishRound = 0;
+        state.finishOrder = [];
+        state.riders.forEach((r, idx) => {
+          r.lane = idx % PLAYABLE_LANES;
+          r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
+          r.lastPreRollSquare = null;
+          r.lastPreRollCanGive = false;
+        });
+        scrollSquare = 0;
+        standingsView = 'gc';
+        syncStandingsButtons();
+        saveLocal();
+        syncAllUI();
+        drawAll();
+        showToast(`Etapa guardada. Comienza la Etapa ${state.stageNumber}`);
+      });
+
+      document.getElementById('btnResetGC')?.addEventListener('click', () => {
+        state.gcTimes = {};
+        state.stageNumber = 1;
+        saveLocal();
+        syncAllUI();
+        showToast('Clasificación General reiniciada');
+      });
+
+      document.getElementById('btnCopySheets')?.addEventListener('click', async () => {
+        const exp = buildStandingsRowsForExport();
+        const tsv = [exp.headers.join('\t'), ...exp.data.map((r) => r.join('\t'))].join('\n');
+        try {
+          await navigator.clipboard.writeText(tsv);
+          showToast('Tabla copiada para Google Hojas');
+        } catch (_) {
+          showToast('No se pudo copiar; usa CSV Hojas');
+        }
+      });
+
+      document.getElementById('btnExportCsv')?.addEventListener('click', () => {
+        const exp = buildStandingsRowsForExport();
+        const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        const csv = '\uFEFF' + [exp.headers.map(esc).join(';'), ...exp.data.map((r) => r.map(esc).join(';'))].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${exp.title.replace(/\s+/g, '_')}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV exportado por columnas (;)');
+      });
+
+      document.getElementById('btnResetPositions')?.addEventListener('click', () => {
+        state.finishRound = 0;
+        state.finishOrder = [];
+        state.riders.forEach((r, idx) => {
+          r.lane = idx % PLAYABLE_LANES;
+          r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
+          r.lastPreRollSquare = null;
+          r.lastPreRollCanGive = false;
+        });
+        scrollSquare = 0;
+        saveLocal();
+        syncAllUI();
+        drawAll();
+        showToast('Ciclistas colocados en la salida');
+      });
+
+      // Modal Editar Ciclista y texturas de escenario
+      function compressImage(file, maxW, maxH, quality) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+              canvas.width = Math.max(1, Math.round(img.width * ratio));
+              canvas.height = Math.max(1, Math.round(img.height * ratio));
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
 
       function openEditModal(id) {
         const r = state.riders.find((x) => x.id === id);
@@ -1596,10 +1660,14 @@
         document.getElementById('editRiderTeam').value = r.team || '';
         document.getElementById('editRiderRole').value = r.role === 'gregario' ? 'gregario' : 'lider';
         document.getElementById('editRiderColor').value = r.color || DEFAULT_MAILLOT;
-        document.getElementById('editRiderModal').classList.remove('hidden');
+        document.getElementById('editRiderModal')?.classList.remove('hidden');
       }
-      document.getElementById('btnCloseEditModal').addEventListener('click', () => document.getElementById('editRiderModal').classList.add('hidden'));
-      document.getElementById('btnSaveRiderEdit').addEventListener('click', () => {
+
+      document.getElementById('btnCloseEditModal')?.addEventListener('click', () => {
+        document.getElementById('editRiderModal')?.classList.add('hidden');
+      });
+
+      document.getElementById('btnSaveRiderEdit')?.addEventListener('click', () => {
         const r = state.riders.find((x) => x.id === editingRiderId);
         if (!r) return;
         r.name = document.getElementById('editRiderName').value.trim() || `Ciclista ${r.id}`;
@@ -1609,24 +1677,30 @@
         saveLocal();
         syncAllUI();
         drawAll();
-        document.getElementById('editRiderModal').classList.add('hidden');
+        document.getElementById('editRiderModal')?.classList.add('hidden');
       });
-      document.getElementById('editRiderPhotoInput').addEventListener('change', async (e) => {
+
+      document.getElementById('editRiderPhotoInput')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file || !editingRiderId) return;
         const r = state.riders.find((x) => x.id === editingRiderId);
         if (!r) return;
         r.photo = await compressImage(file, 128, 128, 0.78);
+        photoCache.delete(`${state.mode}_r_${r.id}`);
         saveLocal();
+        renderRidersList();
         drawAll();
         showToast('Foto actualizada');
         e.target.value = '';
       });
-      document.getElementById('btnRemoveRiderPhoto').addEventListener('click', () => {
+
+      document.getElementById('btnRemoveRiderPhoto')?.addEventListener('click', () => {
         const r = state.riders.find((x) => x.id === editingRiderId);
         if (!r) return;
         r.photo = null;
+        photoCache.delete(`${state.mode}_r_${r.id}`);
         saveLocal();
+        renderRidersList();
         drawAll();
       });
 
@@ -1641,30 +1715,50 @@
         if (!file) return;
         const dataUrl = await compressImage(file, 512, 512, 0.72);
         state.scenery[activeSegmentIdx][slot] = dataUrl;
-        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_l`);
-        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_r`);
-        sceneryCache.delete(`${state.mode}_seg${activeSegmentIdx}_ri`);
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_l`);
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_r`);
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_ri`);
         saveLocal();
         syncSceneryUI();
         drawAll();
         showToast(`Textura guardada en ${MODES[state.mode].name}`);
       }
 
-      document.getElementById('inputTexLeft').addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'left'); e.target.value = ''; });
-      document.getElementById('inputTexRoad').addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'road'); e.target.value = ''; });
-      document.getElementById('inputTexRight').addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'right'); e.target.value = ''; });
+      document.getElementById('inputTexLeft')?.addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'left'); e.target.value = ''; });
+      document.getElementById('inputTexRoad')?.addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'road'); e.target.value = ''; });
+      document.getElementById('inputTexRight')?.addEventListener('change', (e) => { handleTexUpload(e.target.files?.[0], 'right'); e.target.value = ''; });
 
-      document.getElementById('btnResetSegment').addEventListener('click', () => {
+      document.getElementById('btnResetSegment')?.addEventListener('click', () => {
         state.scenery[activeSegmentIdx] = { left: null, road: null, right: null };
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_l`);
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_r`);
+        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_ri`);
         saveLocal();
         syncSceneryUI();
         drawAll();
       });
-      document.getElementById('btnResetAllScenery').addEventListener('click', () => {
-        state.scenery = [{ left: null, road: null, right: null }, { left: null, road: null, right: null }, { left: null, road: null, right: null }];
+
+      document.getElementById('btnResetAllScenery')?.addEventListener('click', () => {
+        state.scenery = [
+          { left: null, road: null, right: null },
+          { left: null, road: null, right: null },
+          { left: null, road: null, right: null }
+        ];
+        sceneryCache.clear();
         saveLocal();
         syncSceneryUI();
         drawAll();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => { b.className = 'tab-btn py-2.5 text-slate-400 hover:text-slate-200 border-b-2 border-transparent'; });
+          btn.className = 'tab-btn py-2.5 text-amber-400 border-b-2 border-amber-400 bg-slate-800/60';
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          const panel = document.getElementById(`tab-${btn.dataset.tab}`);
+          if (panel) panel.classList.remove('hidden');
+          if (btn.dataset.tab === 'standings') renderStandings();
+        });
       });
 
       document.getElementById('btnExportJson').addEventListener('click', () => {
@@ -1680,20 +1774,102 @@
         a.download = 'chapas_ciclistas_respaldo.json';
         a.click();
         URL.revokeObjectURL(url);
-        showToast('Respaldo .json guardado (con chapas y fotos)');
+        showToast('Respaldo .json guardado (con chapas, fotos y texturas)');
       });
+
+      function extractModesFromJson(rawObj) {
+        if (!rawObj || typeof rawObj !== 'object') return null;
+        if (rawObj.modes && typeof rawObj.modes === 'object') return rawObj.modes;
+        if (rawObj.data && typeof rawObj.data === 'object') return rawObj.data;
+        if (rawObj.mode && Array.isArray(rawObj.riders)) {
+          return { [rawObj.mode]: rawObj };
+        }
+        return rawObj;
+      }
+
+      function parseJsonLoose(rawText) {
+        try {
+          return JSON.parse(rawText);
+        } catch (err) {
+          // Si hay varios JSON concatenados o restos tras el cierre principal,
+          // intentamos extraer el primer objeto raíz balanceando llaves.
+          const start = rawText.indexOf('{');
+          if (start !== -1) {
+            let depth = 0;
+            let inString = false;
+            let escaped = false;
+            let lastValidClose = -1;
+            for (let i = start; i < rawText.length; i++) {
+              const ch = rawText[i];
+              if (inString) {
+                if (escaped) {
+                  escaped = false;
+                } else if (ch === '\\') {
+                  escaped = true;
+                } else if (ch === '"') {
+                  inString = false;
+                }
+                continue;
+              }
+              if (ch === '"') {
+                inString = true;
+              } else if (ch === '{') {
+                depth += 1;
+              } else if (ch === '}') {
+                depth -= 1;
+                if (depth === 0) {
+                  lastValidClose = i;
+                  break;
+                }
+              }
+            }
+
+            if (lastValidClose !== -1) {
+              const candidate = rawText.slice(start, lastValidClose + 1);
+              const parsed = JSON.parse(candidate);
+              if (lastValidClose < rawText.length - 1) {
+                showToast('Aviso: se cargó el primer bloque JSON válido (había restos al final)');
+              }
+              return parsed;
+            }
+
+            // Si depth > 0 al terminar el texto, el archivo está cortado antes de cerrar
+            const cutErr = new Error('TRUNCATED_JSON');
+            cutErr.cause = err;
+            throw cutErr;
+          }
+          throw err;
+        }
+      }
+
       document.getElementById('inputImportJson').addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            const dump = JSON.parse(reader.result);
+            const rawText = String(reader.result || '').replace(/^\uFEFF/, '').trim();
+            if (!rawText) {
+              showToast('El archivo .json está vacío');
+              return;
+            }
+
+            const parsed = parseJsonLoose(rawText);
+
+            const dump = extractModesFromJson(parsed);
+            if (!dump || typeof dump !== 'object') {
+              showToast('El .json no tiene un formato válido');
+              return;
+            }
+
             let restoredCount = 0;
             let diskQuotaHit = false;
-            Object.keys(MODES).forEach((m) => {
-              if (!dump[m]) return;
-              const normalized = normalizeRaceState(m, dump[m]);
+            const modeKeys = Object.keys(MODES);
+
+            modeKeys.forEach((m) => {
+              const candidate = dump[m] || dump[m.toUpperCase()] || dump[m.toLowerCase()];
+              if (!candidate) return;
+              const normalized = normalizeRaceState(m, candidate);
               memoryStateByMode.set(m, cloneStateForStorage(normalized));
               restoredCount += 1;
               try {
@@ -1711,17 +1887,36 @@
                 } catch (_) {}
               }
             });
+
             if (restoredCount === 0) {
-              showToast('El .json no contiene modos de carrera válidos');
+              showToast('El .json no contiene modos de carrera compatibles');
               return;
             }
-            state = loadRaceState(state.mode);
+
+            // Limpiar cachés de imágenes para forzar recarga de fotos y texturas
+            photoCache.clear();
+            sceneryCache.clear();
+
+            const targetMode = dump[state.mode] ? state.mode : modeKeys.find((m) => dump[m]) || state.mode;
+            state = loadRaceState(targetMode);
             memoryStateByMode.set(state.mode, cloneStateForStorage(state));
             syncAllUI();
             drawAll();
-            showToast(diskQuotaHit ? 'Respaldo cargado en memoria (límite de disco alcanzado)' : 'Respaldo .json cargado con chapas y fotos');
-          } catch (_) {
-            showToast('Archivo .json no válido');
+
+            showToast(
+              diskQuotaHit
+                ? `Cargado en memoria (${restoredCount} modos); sin espacio en disco para texturas`
+                : `Respaldo .json cargado (${restoredCount} modos, fotos y texturas)`
+            );
+          } catch (err) {
+            console.error('Error al cargar JSON:', err);
+            const msg = String(err?.message || '');
+            const kb = Math.max(1, Math.round((file.size || 0) / 1024));
+            if (err?.message === 'TRUNCATED_JSON' || msg.includes('Unexpected end of input')) {
+              showToast(`JSON cortado (${kb} KB): le falta el cierre. Vuelve a exportar con Guardar (.json)`);
+            } else {
+              showToast(`Archivo .json no válido (${kb} KB)`);
+            }
           }
         };
         reader.readAsText(file);
@@ -1729,44 +1924,31 @@
       });
 
       window.addEventListener('resize', drawAll);
-
       const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'actual_tour';
       state = loadRaceState(initialMode);
       syncAllUI();
       drawAll();
 
       const sideDrawer = document.getElementById('sideDrawer');
-      document.getElementById('btnToggleDrawer').addEventListener('click', () => {
-        sideDrawer.classList.toggle('hidden');
-        drawAll();
-      });
+      document.getElementById('btnToggleDrawer').addEventListener('click', () => { sideDrawer.classList.toggle('hidden'); drawAll(); });
 
       window.__chapasApplyOnlineState = function(remote) {
         if (!remote || !Array.isArray(remote.riders)) return;
-        if (remote.mode && MODES[remote.mode] && remote.mode !== state.mode) {
-          saveLocal({ silent: true });
-          state = loadRaceState(remote.mode);
-        }
         state.stageNumber = remote.stageNumber || state.stageNumber;
         state.diceValue = remote.diceValue || state.diceValue;
-        if (typeof remote.finishRound === 'number') state.finishRound = remote.finishRound;
+        state.finishRound = Number(remote.finishRound) || 0;
         if (Array.isArray(remote.finishOrder)) state.finishOrder = remote.finishOrder;
-        if (Array.isArray(remote.diceHistory)) state.diceHistory = remote.diceHistory;
         if (remote.gcTimes) state.gcTimes = remote.gcTimes;
         remote.riders.forEach((rr) => {
           const local = state.riders.find((x) => x.id === rr.id);
           if (local) {
-            local.name = rr.name ?? local.name;
-            local.team = rr.team ?? local.team;
-            local.role = rr.role ?? local.role;
-            local.color = rr.color ?? local.color;
+            local.name = rr.name ?? local.name; local.team = rr.team ?? local.team;
+            local.role = rr.role ?? local.role; local.color = rr.color ?? local.color;
             local.square = typeof rr.square === 'number' ? rr.square : local.square;
             local.lane = typeof rr.lane === 'number' ? rr.lane : local.lane;
           }
         });
-        saveLocal({ silent: true });
-        syncAllUI();
-        drawAll();
+        saveLocal({ silent: true }); syncAllUI(); drawAll();
       };
     });
   </script>
@@ -1776,132 +1958,64 @@
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const CFG_KEY = 'chapas_v5_fb_cfg';
-    const ROOM_KEY = 'chapas_v5_room_code';
+    const CFG_KEY = 'chapas_v6_fb_cfg';
+    const ROOM_KEY = 'chapas_v6_room_code';
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'chapas-ciclistas-2d';
-
-    let db = null;
-    let auth = null;
-    let currentRoom = '';
-    let unsub = null;
-    let pushTimer = null;
-    let applyingRemote = false;
+    let db = null, auth = null, currentRoom = '', unsub = null, pushTimer = null, applyingRemote = false;
 
     const modal = document.getElementById('onlineModal');
     const badge = document.getElementById('onlineBadgeText');
     const statusMsg = document.getElementById('onlineStatusMsg');
     const inputRoom = document.getElementById('inputRoomCode');
     const inputCfg = document.getElementById('inputFirebaseConfig');
-
     if (inputRoom) inputRoom.value = localStorage.getItem(ROOM_KEY) || '';
-    const savedCfg = localStorage.getItem(CFG_KEY);
-    if (savedCfg && inputCfg) inputCfg.value = savedCfg;
-
-    function getRoomDocRef(code) {
-      return doc(db, 'artifacts', appId, 'rooms', code);
-    }
-
-    function getCompactPayload(st) {
-      return {
-        mode: st.mode,
-        stageNumber: st.stageNumber,
-        diceValue: st.diceValue,
-        finishRound: Number(st.finishRound) || 0,
-        finishOrder: Array.isArray(st.finishOrder) ? st.finishOrder : [],
-        diceHistory: (st.diceHistory || []).slice(-12),
-        gcTimes: st.gcTimes || {},
-        updatedAt: Date.now(),
-        riders: st.riders.map((r) => ({
-          id: r.id,
-          name: r.name,
-          team: r.team || '',
-          role: r.role || 'lider',
-          color: r.color || '#565758',
-          square: r.square,
-          lane: r.lane
-        }))
-      };
-    }
+    if (inputCfg && localStorage.getItem(CFG_KEY)) inputCfg.value = localStorage.getItem(CFG_KEY);
 
     window.__chapasPushOnline = (st) => {
       if (!db || !currentRoom || applyingRemote || !auth?.currentUser) return;
       clearTimeout(pushTimer);
       pushTimer = setTimeout(async () => {
         try {
-          const ref = getRoomDocRef(currentRoom);
-          await setDoc(ref, getCompactPayload(st), { merge: true });
-        } catch (err) {
-          console.error('Error sincronizando sala:', err);
-        }
+          await setDoc(doc(db, 'artifacts', appId, 'rooms', currentRoom), {
+            mode: st.mode, stageNumber: st.stageNumber, diceValue: st.diceValue,
+            finishRound: st.finishRound || 0, finishOrder: st.finishOrder || [],
+            gcTimes: st.gcTimes || {}, updatedAt: Date.now(),
+            riders: st.riders.map((r) => ({ id: r.id, name: r.name, team: r.team || '', role: r.role || 'lider', color: r.color || '#cbd5e1', square: r.square, lane: r.lane }))
+          }, { merge: true });
+        } catch (e) { console.error(e); }
       }, 120);
     };
 
     async function connectRoom() {
       const code = inputRoom.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      if (!code) { statusMsg.textContent = 'Escribe un código de sala válido.'; return; }
+      if (!code) { statusMsg.textContent = 'Escribe un código de sala.'; return; }
       let cfg = null;
-      if (typeof __firebase_config !== 'undefined') {
-        cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-      } else {
-        const rawCfg = inputCfg.value.trim();
-        if (!rawCfg) {
-          statusMsg.textContent = 'Pega tu configuración de Firebase (JSON o bloque firebaseConfig).';
-          return;
-        }
-        const cleaned = rawCfg
-          .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/i, '')
-          .replace(/;\s*$/, '')
-          .replace(/([{,]\s*)([a-zA-Z0-9_-]+)\s*:/g, '$1"$2":')
-          .replace(/'/g, '"')
-          .replace(/,\s*([}\]])/g, '$1');
-        try {
-          cfg = JSON.parse(cleaned);
-        } catch (_) {
-          statusMsg.textContent = 'Configuración no válida. Revisa las comillas y llaves del JSON.';
-          return;
-        }
+      if (typeof __firebase_config !== 'undefined') cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+      else {
+        try { cfg = JSON.parse(inputCfg.value.trim()); } catch (_) { statusMsg.textContent = 'JSON de Firebase no válido.'; return; }
       }
-      if (!cfg || typeof cfg !== 'object' || !cfg.apiKey || !cfg.projectId) {
-        statusMsg.textContent = 'El JSON debe incluir al menos "apiKey" y "projectId".';
-        return;
-      }
+      if (!cfg?.apiKey || !cfg?.projectId) { statusMsg.textContent = 'Falta apiKey o projectId.'; return; }
       localStorage.setItem(ROOM_KEY, code);
       if (inputCfg.value.trim()) localStorage.setItem(CFG_KEY, inputCfg.value.trim());
-
-      try {
-        statusMsg.textContent = 'Conectando...';
-        const app = getApps().length ? getApps()[0] : initializeApp(cfg);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
-        else await signInAnonymously(auth);
-        if (unsub) unsub();
-        currentRoom = code;
-        const ref = getRoomDocRef(currentRoom);
-        unsub = onSnapshot(ref, (snap) => {
-          if (!snap.exists()) return;
-          applyingRemote = true;
-          try { if (typeof window.__chapasApplyOnlineState === 'function') window.__chapasApplyOnlineState(snap.data()); }
-          finally { applyingRemote = false; }
-        }, (err) => {
-          console.error('Error en escucha de sala:', err);
-          statusMsg.textContent = `Error de conexión (${err?.code || 'firestore'}).`;
-        });
-        badge.textContent = code;
-        statusMsg.textContent = `Conectado a sala: ${code}`;
-      } catch (err) {
-        console.error(err);
-        const codeErr = err?.code ? ` (${err.code})` : '';
-        statusMsg.textContent = `No se pudo conectar${codeErr}. Revisa la configuración.`;
-      }
+      const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+      auth = getAuth(app); db = getFirestore(app);
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+      else await signInAnonymously(auth);
+      if (unsub) unsub();
+      currentRoom = code;
+      unsub = onSnapshot(doc(db, 'artifacts', appId, 'rooms', currentRoom), (snap) => {
+        if (!snap.exists()) return;
+        applyingRemote = true;
+        try { if (typeof window.__chapasApplyOnlineState === 'function') window.__chapasApplyOnlineState(snap.data()); }
+        finally { applyingRemote = false; }
+      });
+      badge.textContent = code;
+      statusMsg.textContent = `Conectado a sala: ${code}`;
     }
 
     function disconnectRoom() {
-      if (unsub) unsub();
-      unsub = null;
-      currentRoom = '';
-      badge.textContent = 'Solo';
-      statusMsg.textContent = 'Estado: Modo Solo (local)';
+      if (unsub) unsub(); unsub = null; currentRoom = '';
+      badge.textContent = 'Solo'; statusMsg.textContent = 'Estado: Modo Solo (local)';
     }
 
     document.getElementById('btnOpenOnline').addEventListener('click', () => modal.classList.remove('hidden'));
