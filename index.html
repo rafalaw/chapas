@@ -33,7 +33,7 @@
         <span class="text-base">🚴</span>
         <span id="headerModeName" class="font-display text-sm uppercase tracking-wider text-amber-400">Actual · Tour</span>
       </button>
-      <span class="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+      <span id="stageLengthBadge" class="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
         100 + 6 casillas · 3 filas centradas
       </span>
       <span id="stageBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
@@ -143,11 +143,12 @@
 
       <!-- Tab: Clasificación -->
       <section id="tab-standings" class="tab-panel hidden flex-1 flex flex-col min-h-0 p-2.5 gap-2">
-        <div class="grid grid-cols-2 gap-1.5">
-          <button id="btnSubStage" type="button" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">Etapa actual</button>
-          <button id="btnSubGC" type="button" class="py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700">General</button>
+        <div class="grid grid-cols-3 gap-1">
+          <button id="btnSubStage" type="button" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]">Etapa</button>
+          <button id="btnSubInter" type="button" class="py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700">Intermedio</button>
+          <button id="btnSubGC" type="button" class="py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700">General</button>
         </div>
-        <p class="text-[10px] text-slate-400 leading-snug">
+        <p id="standingsHintText" class="text-[10px] text-slate-400 leading-snug">
           Meta por rondas (+6 s/ronda) + orden de llegada. Sin hueco = mt. Ganador = -.
         </p>
         <div id="standingsList" class="flex-1 overflow-y-auto space-y-1 pr-1"></div>
@@ -169,35 +170,39 @@
         </div>
       </section>
 
-      <!-- Tab: Escenario (3 tramos) -->
-      <section id="tab-scenery" class="tab-panel hidden flex-1 flex flex-col min-h-0 p-2.5 gap-2.5 overflow-y-auto">
-        <div class="text-[11px] font-semibold text-slate-300">Selecciona tramo a personalizar:</div>
-        <div class="grid grid-cols-3 gap-1">
-          <button data-seg="0" class="seg-btn py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[10px]">Llana (0-10)</button>
-          <button data-seg="1" class="seg-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-bold text-[10px]">Puerto (10-80)</button>
-          <button data-seg="2" class="seg-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-bold text-[10px]">Últ. km (80-106)</button>
-        </div>
-
+      <!-- Tab: Escenario -->
+      <section id="tab-scenery" class="tab-panel hidden flex-1 flex flex-col min-h-0 p-2.5 gap-2 overflow-y-auto">
+        <div class="text-[11px] font-semibold text-slate-300">Laterales (toda la etapa):</div>
         <div class="space-y-2 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold">Lateral Izquierdo</span>
+            <span class="text-xs font-semibold">Lateral Izquierdo (único)</span>
             <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold cursor-pointer">
               Subir
               <input id="inputTexLeft" type="file" accept="image/*" class="hidden" />
             </label>
           </div>
           <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold">Lateral Derecho (único)</span>
+            <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold cursor-pointer">
+              Subir
+              <input id="inputTexRight" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="text-[11px] font-semibold text-slate-300">Asfalto por tramo:</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button data-seg="0" class="seg-btn py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[10px]">Tramo 1</button>
+          <button data-seg="1" class="seg-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-bold text-[10px]">Tramo 2</button>
+          <button data-seg="2" class="seg-btn py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-bold text-[10px]">Últ. km</button>
+        </div>
+
+        <div class="space-y-2 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold">Carretera (Asfalto)</span>
             <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold cursor-pointer">
               Subir
               <input id="inputTexRoad" type="file" accept="image/*" class="hidden" />
-            </label>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold">Lateral Derecho</span>
-            <label class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-semibold cursor-pointer">
-              Subir
-              <input id="inputTexRight" type="file" accept="image/*" class="hidden" />
             </label>
           </div>
           <div id="sceneryPreviewStatus" class="text-[10px] text-slate-400 pt-1 border-t border-slate-800">
@@ -290,21 +295,21 @@
         <button id="btnEraRetro" type="button" class="era-btn py-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-extrabold text-xs uppercase tracking-wider">Retro (80's)</button>
       </div>
       <div class="p-5 grid grid-cols-2 gap-3">
-        <button data-mode="tour" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-400 text-left transition">
-          <div class="font-display text-xl font-bold uppercase text-amber-400">Tour</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">18 corredores independientes</div>
+        <button data-mode="montana" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-400 text-left transition">
+          <div class="font-display text-xl font-bold uppercase text-amber-400">Montaña</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">200 casillas (10 llano + 170 puerto + 20 últ. km)</div>
         </button>
-        <button data-mode="vuelta" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-rose-500/15 border border-slate-700 hover:border-rose-400 text-left transition">
-          <div class="font-display text-xl font-bold uppercase text-rose-400">Vuelta</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">18 corredores independientes</div>
+        <button data-mode="media_montana" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-rose-500/15 border border-slate-700 hover:border-rose-400 text-left transition">
+          <div class="font-display text-xl font-bold uppercase text-rose-400">Media-Montaña</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">100 casillas (10 llano + 70 puerto + 20 últ. km)</div>
         </button>
-        <button data-mode="giro" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-pink-500/15 border border-slate-700 hover:border-pink-400 text-left transition">
-          <div class="font-display text-xl font-bold uppercase text-pink-400">Giro</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">18 corredores independientes</div>
+        <button data-mode="clasica" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-sky-500/15 border border-slate-700 hover:border-sky-400 text-left transition">
+          <div class="font-display text-xl font-bold uppercase text-sky-400">Clásica</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">100 casillas (10 llano + 70 tramo + 20 últ. km)</div>
         </button>
-        <button data-mode="clasicas" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-sky-500/15 border border-slate-700 hover:border-sky-400 text-left transition">
-          <div class="font-display text-xl font-bold uppercase text-sky-400">Clásicas</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">18 corredores independientes</div>
+        <button data-mode="contrarreloj" class="mode-card p-4 rounded-xl bg-slate-800/80 hover:bg-emerald-500/15 border border-slate-700 hover:border-emerald-400 text-left transition">
+          <div class="font-display text-xl font-bold uppercase text-emerald-400">Contrarreloj</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">50 casillas · por tiradas + intermedio (c.25)</div>
         </button>
       </div>
     </div>
@@ -371,30 +376,56 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      const TOTAL_SQUARES = 100;
+      let TOTAL_SQUARES = 100;
       const EXTRA_SQUARES = 5;
-      const MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES;
+      let MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES;
       const PLAYABLE_LANES = 3;
       const NUM_RIDERS = 18;
       const DEFAULT_MAILLOT = '#cbd5e1';
-      const STORAGE_PREFIX = 'chapas_v6_100_';
-      const ACTIVE_MODE_KEY = 'chapas_v6_active_mode';
+      const STORAGE_PREFIX = 'chapas_v7_';
+      const ACTIVE_MODE_KEY = 'chapas_v7_active_mode';
 
       const MODES = {
-        actual_tour: { id: 'actual_tour', era: 'actual', name: 'Actual · Tour' },
-        actual_vuelta: { id: 'actual_vuelta', era: 'actual', name: 'Actual · Vuelta' },
-        actual_giro: { id: 'actual_giro', era: 'actual', name: 'Actual · Giro' },
-        actual_clasicas: { id: 'actual_clasicas', era: 'actual', name: 'Actual · Clásicas' },
-        retro_tour: { id: 'retro_tour', era: 'retro', name: "Retro 80's · Tour" },
-        retro_vuelta: { id: 'retro_vuelta', era: 'retro', name: "Retro 80's · Vuelta" },
-        retro_giro: { id: 'retro_giro', era: 'retro', name: "Retro 80's · Giro" },
-        retro_clasicas: { id: 'retro_clasicas', era: 'retro', name: "Retro 80's · Clásicas" }
+        actual_montana: { id: 'actual_montana', era: 'actual', type: 'montana', length: 200, name: 'Actual · Montaña (200)' },
+        actual_media_montana: { id: 'actual_media_montana', era: 'actual', type: 'media_montana', length: 100, name: 'Actual · Media-Montaña (100)' },
+        actual_clasica: { id: 'actual_clasica', era: 'actual', type: 'clasica', length: 100, name: 'Actual · Clásica (100)' },
+        actual_contrarreloj: { id: 'actual_contrarreloj', era: 'actual', type: 'contrarreloj', length: 50, name: 'Actual · Contrarreloj (50)' },
+        retro_montana: { id: 'retro_montana', era: 'retro', type: 'montana', length: 200, name: "Retro 80's · Montaña (200)" },
+        retro_media_montana: { id: 'retro_media_montana', era: 'retro', type: 'media_montana', length: 100, name: "Retro 80's · Media-Montaña (100)" },
+        retro_clasica: { id: 'retro_clasica', era: 'retro', type: 'clasica', length: 100, name: "Retro 80's · Clásica (100)" },
+        retro_contrarreloj: { id: 'retro_contrarreloj', era: 'retro', type: 'contrarreloj', length: 50, name: "Retro 80's · Contrarreloj (50)" }
       };
-      const SEGMENTS = [
+
+      let SEGMENTS = [
         { id: 0, name: 'Llana', start: 0, end: 10, leftBg: '#1e3a2f', roadBg: '#374151', rightBg: '#1e3a2f' },
         { id: 1, name: 'Puerto', start: 10, end: 80, leftBg: '#263322', roadBg: '#334155', rightBg: '#263322' },
         { id: 2, name: 'Último km', start: 80, end: MAX_SQUARE, leftBg: '#1e293b', roadBg: '#3f3f46', rightBg: '#1e293b' }
       ];
+
+      function applyModeGeometry(modeId) {
+        const meta = MODES[modeId] || MODES.actual_media_montana;
+        TOTAL_SQUARES = meta.length;
+        MAX_SQUARE = TOTAL_SQUARES + EXTRA_SQUARES;
+        if (meta.type === 'contrarreloj') {
+          SEGMENTS = [
+            { id: 0, name: 'Salida', start: 0, end: 10, leftBg: '#1e3a2f', roadBg: '#374151', rightBg: '#1e3a2f' },
+            { id: 1, name: 'Intermedio', start: 10, end: 30, leftBg: '#263322', roadBg: '#334155', rightBg: '#263322' },
+            { id: 2, name: 'Últ. km', start: 30, end: MAX_SQUARE, leftBg: '#1e293b', roadBg: '#3f3f46', rightBg: '#1e293b' }
+          ];
+        } else {
+          const endSeg2 = TOTAL_SQUARES - 20;
+          SEGMENTS = [
+            { id: 0, name: 'Llana', start: 0, end: 10, leftBg: '#1e3a2f', roadBg: '#374151', rightBg: '#1e3a2f' },
+            { id: 1, name: meta.type === 'clasica' ? 'Tramo' : 'Puerto', start: 10, end: endSeg2, leftBg: '#263322', roadBg: '#334155', rightBg: '#263322' },
+            { id: 2, name: 'Últ. km', start: endSeg2, end: MAX_SQUARE, leftBg: '#1e293b', roadBg: '#3f3f46', rightBg: '#1e293b' }
+          ];
+        }
+        const badge = document.getElementById('stageLengthBadge');
+        if (badge) badge.textContent = `${TOTAL_SQUARES} + 6 casillas · 3 filas centradas`;
+        document.querySelectorAll('.seg-btn').forEach((btn, i) => {
+          if (SEGMENTS[i]) btn.textContent = `${SEGMENTS[i].name} (${SEGMENTS[i].start}-${SEGMENTS[i].end})`;
+        });
+      }
       let selectedEra = 'actual';
 
       let state = null;
@@ -467,8 +498,8 @@
       function getStorageKey(modeId) {
         return STORAGE_PREFIX + modeId;
       }
-
-      function createDefaultRiders() {
+      function createDefaultRiders(modeId = null) {
+        const isTT = MODES[modeId]?.type === 'contrarreloj';
         const list = [];
         for (let i = 0; i < NUM_RIDERS; i++) {
           const lane = i % PLAYABLE_LANES;
@@ -480,8 +511,11 @@
             role: i % 2 === 0 ? 'lider' : 'gregario',
             color: DEFAULT_MAILLOT,
             photo: null,
-            square: Math.max(0, 5 - row),
+            square: isTT ? 0 : Math.max(0, 5 - row),
             lane,
+            rolls: 0,
+            interRoll: null,
+            interSq: null,
             lastPreRollSquare: null,
             lastPreRollCanGive: false
           });
@@ -497,12 +531,14 @@
           diceHistory: [],
           finishRound: 0,
           finishOrder: [],
-          riders: createDefaultRiders(),
+          riders: createDefaultRiders(modeId),
           scenery: [
             { left: null, road: null, right: null },
             { left: null, road: null, right: null },
             { left: null, road: null, right: null }
           ],
+          sideLeft: null,
+          sideRight: null,
           gcTimes: {}
         };
       }
@@ -540,11 +576,16 @@
               photo: typeof src.photo === 'string' && src.photo ? src.photo : null,
               square: typeof src.square === 'number' ? Math.max(0, Math.min(MAX_SQUARE, src.square)) : base.riders[i].square,
               lane: Math.max(0, Math.min(PLAYABLE_LANES - 1, Number(src.lane) || 0)),
+              rolls: Number(src.rolls) || 0,
+              interRoll: typeof src.interRoll === 'number' ? src.interRoll : null,
+              interSq: typeof src.interSq === 'number' ? src.interSq : null,
               lastPreRollSquare: typeof src.lastPreRollSquare === 'number' ? src.lastPreRollSquare : null,
               lastPreRollCanGive: Boolean(src.lastPreRollCanGive)
             };
           }
         }
+        base.sideLeft = typeof parsed.sideLeft === 'string' && parsed.sideLeft ? parsed.sideLeft : (base.scenery[0]?.left || null);
+        base.sideRight = typeof parsed.sideRight === 'string' && parsed.sideRight ? parsed.sideRight : (base.scenery[0]?.right || null);
         return base;
       }
 
@@ -573,6 +614,8 @@
             road: seg?.road || null,
             right: seg?.right || null
           })),
+          sideLeft: st.sideLeft || null,
+          sideRight: st.sideRight || null,
           gcTimes: { ...(st.gcTimes || {}) }
         };
       }
@@ -586,7 +629,7 @@
           localStorage.setItem(ACTIVE_MODE_KEY, state.mode);
           localStorage.setItem(getStorageKey(state.mode), JSON.stringify(snapshot));
         } catch (_) {
-          if (!silent) showToast('Cambios guardados en memoria de sesión');
+          // Aviso silencioso en sesión para no molestar en pantalla
         }
         if (typeof window.__chapasPushOnline === 'function') {
           window.__chapasPushOnline(state);
@@ -608,10 +651,11 @@
       function registerFinish(rider, finishSq) {
         if (!rider) return;
         const sq = Math.max(TOTAL_SQUARES - 1, Math.min(MAX_SQUARE, Number(finishSq) || TOTAL_SQUARES));
-        const round = Number(state.finishRound) || 0;
+        const isTT = MODES[state.mode]?.type === 'contrarreloj';
+        const round = isTT ? (Number(rider.rolls) || 0) : (Number(state.finishRound) || 0);
         const rawTime = (round * 6) + Math.max(0, MAX_SQUARE - sq);
         const existing = (state.finishOrder || []).find((e) => e.riderId === rider.id);
-        // Si ya tenía registro de meta, conservamos su ronda y casilla originales para no alterar tiempos al despejar
+        // Si ya tenía registro de meta, conservamos su ronda/tiradas y casilla originales
         if (existing) {
           existing.inTray = Boolean(existing.inTray);
           return;
@@ -733,6 +777,24 @@
       function drawRoad(g) {
         const { w, h, roadLeft, roadW, roadRight } = g;
         roadCtx.clearRect(0, 0, w, h);
+
+        // Laterales únicos para toda la etapa
+        const worldBottomY = squareToScreenY(0) + sqHeight * 0.5;
+        const worldTopY = squareToScreenY(MAX_SQUARE) - sqHeight * 0.5;
+        const fullTop = Math.max(0, worldTopY);
+        const fullBottom = Math.min(h, worldBottomY);
+        const fullH = Math.max(0, fullBottom - fullTop);
+        roadCtx.fillStyle = SEGMENTS[0].leftBg;
+        roadCtx.fillRect(0, 0, roadLeft, h);
+        roadCtx.fillStyle = SEGMENTS[0].rightBg;
+        roadCtx.fillRect(roadRight, 0, w - roadRight, h);
+        if (state.sideLeft && fullH > 0) {
+          drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_side_l`, state.sideLeft), 0, fullTop, roadLeft, fullH, worldBottomY);
+        }
+        if (state.sideRight && fullH > 0) {
+          drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_side_r`, state.sideRight), roadRight, fullTop, w - roadRight, fullH, worldBottomY);
+        }
+
         SEGMENTS.forEach((seg) => {
           const yBottom = squareToScreenY(seg.start) + sqHeight * 0.5;
           const yTop = squareToScreenY(seg.end) - sqHeight * 0.5;
@@ -741,15 +803,9 @@
           if (clipBottom <= clipTop) return;
           const bandH = clipBottom - clipTop;
           const tex = state.scenery[seg.id] || {};
-          roadCtx.fillStyle = seg.leftBg;
-          roadCtx.fillRect(0, clipTop, roadLeft, bandH);
           roadCtx.fillStyle = seg.roadBg;
           roadCtx.fillRect(roadLeft, clipTop, roadW, bandH);
-          roadCtx.fillStyle = seg.rightBg;
-          roadCtx.fillRect(roadRight, clipTop, w - roadRight, bandH);
-          if (tex.left) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_l`, tex.left), 0, clipTop, roadLeft, bandH, yBottom);
           if (tex.road) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_r`, tex.road), roadLeft, clipTop, roadW, bandH, yBottom);
-          if (tex.right) drawTiledVerticalClipped(roadCtx, getCachedImage(sceneryCache, `${state.mode}_s${seg.id}_ri`, tex.right), roadRight, clipTop, w - roadRight, bandH, yBottom);
         });
 
         const startSq = Math.max(0, Math.floor(screenToSquare(h) - 1));
@@ -804,8 +860,6 @@
         const centerX = roadLeft + roadW / 2;
         const dashLen = Math.max(12, sqHeight * 0.45);
         const gapLen = Math.max(10, sqHeight * 0.55);
-        const worldBottomY = squareToScreenY(0) + sqHeight * 0.5;
-        const worldTopY = squareToScreenY(MAX_SQUARE) - sqHeight * 0.5;
         const stageTopY = Math.max(0, worldTopY);
         const stageBottomY = Math.min(h, worldBottomY);
         if (stageBottomY > stageTopY) {
@@ -1042,7 +1096,35 @@
       function renderStandings() {
         const container = document.getElementById('standingsList');
         container.innerHTML = '';
-        if (standingsView === 'stage') {
+        if (standingsView === 'inter') {
+          const interSqTarget = MODES[state.mode]?.type === 'contrarreloj' ? Math.floor(TOTAL_SQUARES / 2) : Math.floor(TOTAL_SQUARES / 2);
+          const passed = state.riders
+            .filter((r) => typeof r.interRoll === 'number' && typeof r.interSq === 'number')
+            .sort((a, b) => (a.interRoll - b.interRoll) || (b.interSq - a.interSq) || (a.lane - b.lane));
+          if (!passed.length) {
+            container.innerHTML = `<div class="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400">Nadie ha pasado aún por el punto intermedio (casilla ${interSqTarget}).</div>`;
+            return;
+          }
+          const leaderRoll = passed[0].interRoll;
+          const leaderSq = passed[0].interSq;
+          passed.forEach((r, idx) => {
+            const diff = idx === 0 ? 0 : ((r.interRoll - leaderRoll) * 6) + (r.interRoll === leaderRoll ? Math.max(0, leaderSq - r.interSq) : Math.max(0, (interSqTarget + 5) - r.interSq));
+            const el = document.createElement('div');
+            el.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px]';
+            el.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 text-right font-bold text-sky-400">${idx + 1}.</span>
+                <span class="w-3 h-3 rounded-full shrink-0 border border-white/60" style="background:${r.color || DEFAULT_MAILLOT}"></span>
+                <div class="min-w-0">
+                  <div class="truncate font-semibold">${r.name}</div>
+                  <div class="text-[9px] text-slate-400">${r.interRoll} tir. · c.${r.interSq}</div>
+                </div>
+              </div>
+              <span class="font-mono text-[10px] text-slate-300 shrink-0">${idx === 0 ? '-' : formatTime(diff)}</span>
+            `;
+            container.appendChild(el);
+          });
+        } else if (standingsView === 'stage') {
           computeStageClassification().forEach((row) => {
             const el = document.createElement('div');
             el.className = 'flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px]';
@@ -1108,7 +1190,7 @@
               <span class="w-5 h-5 rounded-full border border-white/70 shrink-0 ${r.ghost ? 'opacity-30' : ''}" style="background:${r.color || DEFAULT_MAILLOT}"></span>
               <div class="min-w-0">
                 <div class="text-xs font-semibold truncate ${r.ghost ? 'opacity-50 line-through' : ''}">${r.role === 'lider' ? '★ ' : ''}${r.name}</div>
-                <div class="text-[10px] text-slate-400 truncate">${r.team || 'Equipo'} · Cas. ${r.square} · F${r.lane + 1}</div>
+                <div class="text-[10px] text-slate-400 truncate">${r.team || 'Equipo'} · Cas. ${r.square} · F${r.lane + 1}${MODES[state.mode]?.type === 'contrarreloj' ? ` · ${r.rolls || 0} tir.${r.interRoll !== null ? ` (int:${r.interRoll}t)` : ''}` : ''}</div>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -1150,10 +1232,11 @@
           btn.className = `seg-btn py-1.5 rounded-lg font-bold text-[10px] ${active ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
         });
         const tex = state.scenery[activeSegmentIdx] || {};
-        document.getElementById('sceneryPreviewStatus').textContent = `Izq: ${tex.left ? 'OK' : 'Defecto'} · Carret.: ${tex.road ? 'OK' : 'Defecto'} · Der: ${tex.right ? 'OK' : 'Defecto'}`;
+        document.getElementById('sceneryPreviewStatus').textContent = `Izq (único): ${state.sideLeft ? 'OK' : 'Defecto'} · Asfalto T${activeSegmentIdx + 1}: ${tex.road ? 'OK' : 'Defecto'} · Der (único): ${state.sideRight ? 'OK' : 'Defecto'}`;
       }
 
       function syncAllUI() {
+        applyModeGeometry(state.mode);
         document.getElementById('headerModeName').textContent = MODES[state.mode].name;
         document.getElementById('stageBadge').textContent = `Etapa ${state.stageNumber}`;
         syncDiceUI();
@@ -1182,6 +1265,7 @@
         if (isAnimatingMove || steps <= 0) return;
         isAnimatingMove = true;
         recordPreRollContact(rider);
+        rider.rolls = (Number(rider.rolls) || 0) + 1;
         const targetSq = Math.min(MAX_SQUARE, rider.square + steps);
         const dest = findBestSlotLeftToRight(targetSq, rider.id);
         let currentSq = rider.square;
@@ -1190,6 +1274,10 @@
           if (currentSq >= dest.square) {
             rider.square = dest.square;
             rider.lane = dest.lane;
+            if (MODES[state.mode]?.type === 'contrarreloj' && rider.interRoll === null && rider.square >= 25) {
+              rider.interRoll = rider.rolls;
+              rider.interSq = rider.square;
+            }
             if (rider.square >= TOTAL_SQUARES) registerFinish(rider, rider.square);
             isAnimatingMove = false;
             saveLocal();
@@ -1523,6 +1611,7 @@
           const fullMode = `${selectedEra}_${card.dataset.mode}`;
           if (!MODES[fullMode]) return;
           saveLocal({ silent: true });
+          applyModeGeometry(fullMode);
           const nextState = loadRaceState(fullMode);
           state = nextState;
           memoryStateByMode.set(fullMode, cloneStateForStorage(nextState));
@@ -1539,18 +1628,30 @@
       // Clasificación: Etapa / General, Guardar etapa, CSV y Copiar Hojas
       function syncStandingsButtons() {
         const subStage = document.getElementById('btnSubStage');
+        const subInter = document.getElementById('btnSubInter');
         const subGC = document.getElementById('btnSubGC');
         if (!subStage || !subGC) return;
         subStage.className = standingsView === 'stage'
-          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs'
-          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
+          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]'
+          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700';
+        if (subInter) {
+          subInter.className = standingsView === 'inter'
+            ? 'py-1.5 rounded-lg bg-sky-500 text-slate-950 font-bold text-[11px]'
+            : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700';
+        }
         subGC.className = standingsView === 'gc'
-          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs'
-          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs border border-slate-700';
+          ? 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]'
+          : 'py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700';
       }
 
       document.getElementById('btnSubStage')?.addEventListener('click', () => {
         standingsView = 'stage';
+        syncStandingsButtons();
+        renderStandings();
+      });
+
+      document.getElementById('btnSubInter')?.addEventListener('click', () => {
+        standingsView = 'inter';
         syncStandingsButtons();
         renderStandings();
       });
@@ -1617,11 +1718,15 @@
       });
 
       document.getElementById('btnResetPositions')?.addEventListener('click', () => {
+        const isTT = MODES[state.mode]?.type === 'contrarreloj';
         state.finishRound = 0;
         state.finishOrder = [];
         state.riders.forEach((r, idx) => {
           r.lane = idx % PLAYABLE_LANES;
-          r.square = Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
+          r.square = isTT ? 0 : Math.max(0, 5 - Math.floor(idx / PLAYABLE_LANES));
+          r.rolls = 0;
+          r.interRoll = null;
+          r.interSq = null;
           r.lastPreRollSquare = null;
           r.lastPreRollCanGive = false;
         });
@@ -1629,7 +1734,7 @@
         saveLocal();
         syncAllUI();
         drawAll();
-        showToast('Ciclistas colocados en la salida');
+        showToast(isTT ? 'Todos en casilla 0 (salida justa)' : 'Ciclistas colocados en la salida');
       });
 
       // Modal Editar Ciclista y texturas de escenario
@@ -1714,10 +1819,16 @@
       async function handleTexUpload(file, slot) {
         if (!file) return;
         const dataUrl = await compressImage(file, 512, 512, 0.72);
-        state.scenery[activeSegmentIdx][slot] = dataUrl;
-        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_l`);
-        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_r`);
-        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_ri`);
+        if (slot === 'left') {
+          state.sideLeft = dataUrl;
+          sceneryCache.delete(`${state.mode}_side_l`);
+        } else if (slot === 'right') {
+          state.sideRight = dataUrl;
+          sceneryCache.delete(`${state.mode}_side_r`);
+        } else {
+          state.scenery[activeSegmentIdx].road = dataUrl;
+          sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_r`);
+        }
         saveLocal();
         syncSceneryUI();
         drawAll();
@@ -1730,9 +1841,7 @@
 
       document.getElementById('btnResetSegment')?.addEventListener('click', () => {
         state.scenery[activeSegmentIdx] = { left: null, road: null, right: null };
-        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_l`);
         sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_r`);
-        sceneryCache.delete(`${state.mode}_s${activeSegmentIdx}_ri`);
         saveLocal();
         syncSceneryUI();
         drawAll();
@@ -1744,6 +1853,8 @@
           { left: null, road: null, right: null },
           { left: null, road: null, right: null }
         ];
+        state.sideLeft = null;
+        state.sideRight = null;
         sceneryCache.clear();
         saveLocal();
         syncSceneryUI();
@@ -1924,7 +2035,8 @@
       });
 
       window.addEventListener('resize', drawAll);
-      const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'actual_tour';
+      const initialMode = MODES[localStorage.getItem(ACTIVE_MODE_KEY)] ? localStorage.getItem(ACTIVE_MODE_KEY) : 'actual_media_montana';
+      applyModeGeometry(initialMode);
       state = loadRaceState(initialMode);
       syncAllUI();
       drawAll();
